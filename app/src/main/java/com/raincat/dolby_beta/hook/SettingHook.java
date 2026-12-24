@@ -461,9 +461,26 @@ public class SettingHook {
                 new ProxyPortView(context),
                 new ProxyOriginalView(context),
                 new ProxyQqView(context),
-                // ScriptHelper reads MIGU_COOKIE when it starts the script; without this row the
-                // user had no way to set it.
-                new ProxyMiguView(context));
+                // ScriptHelper reads these provider credentials when starting the local proxy.
+                new ProxyMiguView(context),
+                new ToggleRow(context, SettingHelper.unm_follow_source_order_title,
+                        SettingHelper.unm_follow_source_order_sub, SettingHelper.unm_follow_source_order_key),
+                new ToggleRow(context, SettingHelper.unm_select_max_br_title,
+                        SettingHelper.unm_select_max_br_sub, SettingHelper.unm_select_max_br_key),
+                new ToggleRow(context, SettingHelper.unm_search_album_title,
+                        SettingHelper.unm_search_album_sub, SettingHelper.unm_search_album_key),
+                new ToggleRow(context, "启用自定义最低码率",
+                        "开启后使用下面填写的 bps 值", SettingHelper.unm_min_br_enabled_key),
+                new InputRow(context, "自定义最低码率（bps）",
+                        SettingHelper.unm_min_br_key, SettingHelper.unm_min_br_default),
+                new InputRow(context, SettingHelper.joox_cookie_title,
+                        SettingHelper.joox_cookie_key, SettingHelper.joox_cookie_default),
+                new InputRow(context, SettingHelper.youtube_key_title,
+                        SettingHelper.youtube_key_key, SettingHelper.youtube_key_default),
+                new ToggleRow(context, SettingHelper.unm_proxy_toast_title,
+                        SettingHelper.unm_proxy_toast_sub, SettingHelper.unm_proxy_toast_key),
+                new ToggleRow(context, SettingHelper.unm_auto_restart_title,
+                        SettingHelper.unm_auto_restart_sub, SettingHelper.unm_auto_restart_key));
         showSubPageDialog(context, dialogProxyConfigurationRoot);
     }
 
@@ -508,14 +525,29 @@ public class SettingHook {
                 new InputRow(context, SettingHelper.ui_top_channels_keep_title,
                         SettingHelper.ui_top_channels_keep_key,
                         SettingHelper.ui_top_channels_keep_default),
+                new InputRow(context, SettingHelper.ui_bottom_tabs_keep_title,
+                        SettingHelper.ui_bottom_tabs_keep_key,
+                        SettingHelper.ui_bottom_tabs_keep_default),
+                new ToggleRow(context, SettingHelper.ui_sidebar_clean_title,
+                        SettingHelper.ui_sidebar_clean_sub, SettingHelper.ui_sidebar_clean_key),
+                new InputRow(context, SettingHelper.ui_sidebar_hide_preset_title,
+                        SettingHelper.ui_sidebar_hide_preset_key,
+                        SettingHelper.ui_sidebar_hide_preset_default),
                 new ToggleRow(context, SettingHelper.ui_hints_title,
                         SettingHelper.ui_hints_sub, SettingHelper.ui_hints_key),
                 new ToggleRow(context, SettingHelper.ui_autoplay_title,
                         SettingHelper.ui_autoplay_sub, SettingHelper.ui_autoplay_key),
                 new ToggleRow(context, SettingHelper.ui_player_hints_title,
                         SettingHelper.ui_player_hints_sub, SettingHelper.ui_player_hints_key),
-                new ToggleRow(context, SettingHelper.ui_search_guide_title,
-                        SettingHelper.ui_search_guide_sub, SettingHelper.ui_search_guide_key),
+                new ToggleRow(context, SettingHelper.ui_search_hotword_clean_title,
+                        SettingHelper.ui_search_hotword_clean_sub, SettingHelper.ui_search_hotword_clean_key),
+                new ToggleRow(context, SettingHelper.ui_player_widget_clean_title,
+                        SettingHelper.ui_player_widget_clean_sub, SettingHelper.ui_player_widget_clean_key),
+                new ToggleRow(context, SettingHelper.ui_player_menu_clean_title,
+                        SettingHelper.ui_player_menu_clean_sub, SettingHelper.ui_player_menu_clean_key),
+                new InputRow(context, SettingHelper.ui_player_menu_filter_title,
+                        SettingHelper.ui_player_menu_filter_key,
+                        SettingHelper.ui_player_menu_filter_default),
                 new ToggleRow(context, SettingHelper.ui_lyrics_hint_title,
                         SettingHelper.ui_lyrics_hint_sub, SettingHelper.ui_lyrics_hint_key),
                 new ToggleRow(context, SettingHelper.ui_community_live_title,
@@ -552,7 +584,7 @@ public class SettingHook {
         showSubPageDialog(context, dialogAdRoot);
     }
 
-    /** 隐私保护子页（默认全关）。 */
+    /** 隐私保护子页；每项使用独立的默认值。 */
     private void showPrivacyDialog(final Context context) {
         dialogPrivacyRoot = new LinearLayout(context);
         dialogPrivacyRoot.setOrientation(LinearLayout.VERTICAL);
@@ -567,7 +599,12 @@ public class SettingHook {
                 new ToggleRow(context, SettingHelper.pv_stats_title,
                         SettingHelper.pv_stats_sub, SettingHelper.pv_stats_key),
                 new ToggleRow(context, SettingHelper.pv_clipboard_title,
-                        SettingHelper.pv_clipboard_sub, SettingHelper.pv_clipboard_key));
+                        SettingHelper.pv_clipboard_sub, SettingHelper.pv_clipboard_key),
+                new ToggleRow(context, SettingHelper.pv_startup_blacklist_title,
+                        SettingHelper.pv_startup_blacklist_sub, SettingHelper.pv_startup_blacklist_key),
+                new ToggleRow(context, SettingHelper.privacy_share_track_clean_title,
+                        SettingHelper.privacy_share_track_clean_sub,
+                        SettingHelper.privacy_share_track_clean_key));
         showSubPageDialog(context, dialogPrivacyRoot);
     }
 

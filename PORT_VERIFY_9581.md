@@ -40,9 +40,7 @@ APK: 网易云音乐 9.5.81 (9005081)，MT 工作区 `qfj9xfug`
 - `showOnePassLoginDialog(Activity, Data)` private static
 - `checkIsLoginDialog(Data)Z` private static
 
-我的代码找 `show`/`showDialog`/`a` 三个名字 → `showDialog` 有重载（2 参和 3 参），`findMethod` 返回 null。
-
-⚠️ **需改**：分别 hook `showCompactDialog` / `showPictureDialog` / `showSinglePicDialog` / `showMultiModulePopUpDialog`，**跳过** `showOnePassLoginDialog`（一键登录要保留），也跳过 `showDialog`（它内部会按类型分发，勾掉它会连登录弹窗一起干掉）。
+当前 `AdMiscHooks.installLaunchDialog()` 分别跳过 `showCompactDialog` / `showPictureDialog(3)` / `showSinglePicDialog` / `showMultiModulePopUpDialog`，保留一键登录与 `showDialog` 的分发逻辑。
 
 ### AD-03 上报与外跳
 
@@ -69,6 +67,16 @@ APK: 网易云音乐 9.5.81 (9005081)，MT 工作区 `qfj9xfug`
 checkcast；而且原方法还负责设置 `mEmitter`、订阅 ViewModel 的 LiveData、写入 `mViewRef`，跳过它会让
 后续 `setExtraParams` / `hideAllViews` 拿到空字段。
 
+另外 DEX 里确认有三种独立搜索广告卡片，不经过 Manager 上述两个展示方法：
+
+| 卡片 | 实际绑定入口 | 处理 |
+|---|---|---|
+| `SearchAdItemClickStayView` | `a(Ad, int, boolean, Function1, Function1)V` | 跳过绑定 |
+| `SearchAdItemClickStayMediumView` | 同上 | 跳过绑定 |
+| `SearchAdItemLpRtViewV1` | `g(Ad, int, Function1)V` | 跳过绑定 |
+
+这三个方法都会将广告卡片设为可见并写入广告素材/点击行为；搜索广告开关现已一并拦截，仍保留 RN 容器初始化。
+
 ### AD-05 预加载
 
 | 类 | 结果 |
@@ -81,7 +89,7 @@ checkcast；而且原方法还负责设置 `mEmitter`、订阅 ViewModel 的 Liv
 
 ### AD-06/07 信息流与评论
 
-`Banner` 有 283 个方法，需要确认 `isAdBanner` 是否存在。
+`Banner.isAdBanner()Z` ✅ 存在；当前由 `AdMiscHooks.hookBanner()` 安装一次，供信息流和评论广告共用。
 
 ---
 
@@ -98,30 +106,11 @@ checkcast；而且原方法还负责设置 `mEmitter`、订阅 ViewModel 的 Liv
 - `checkNewVersion(Context, w, d)` public **实例**
 - `getPreferences(Context)` private
 
-**我的代码找名字含 `update`/`download` 的 boolean 无参方法 → 只有 `hasNewVersion` 符合，但它是 static。**
-
-`appupdate.d` 里才是真正判断：
-- `D()Z` → 读 `forceUpdate`
-- `E()Z` → 读 `updateViaMarket`
-- `I()Z` → 读 `needPopUp`
-- `H()Z` → 结合 `y()`（apkRemindVersionCode）
-- `C()Z` / `B()Z` → 综合判断
-
-⚠️ **需改**：hook `hasNewVersion()` → false（一行解决），再兜底 `d.D()` / `d.I()` → false。
+当前 `UiHooks.installUpdate()` 已 hook `CMUpdateConfig.hasNewVersion()` → false，并以 `appupdate.d.D()` / `I()` / `C()` 兜底阻止强更与弹窗；这些挂点均为本 APK 中的真实方法。
 
 ### UI-02 启动延迟
 
-`StartTimeHandler` 的方法：
-- `checkDelayDoAction(Runnable, String)` public static final
-- `checkDelayMainPageView(View)` public static final
-- `checkDelayMainPage(RecyclerView)` public static final
-- `isNeedDelayStart()Z` public static final
-- `getStartAppMainPageDelayTime()J` public static final
-- `getStartAppRedPageDelayTime(String)` public static final
-
-我的代码找名字含 `delay/wait/sleep` 的 void 方法 → 会错误命中 `lambda-4`/`lambda-5`（Thread.sleep），**不是入口**。
-
-⚠️ **需改**：hook `isNeedDelayStart()` → false，或 `getStartAppMainPageDelayTime()` / `getStartAppRedPageDelayTime(String)` → 0L。
+`StartTimeHandler` 暴露 `isNeedDelayStart()` 和多个延迟 getter；当前实现使用已在 9.5.81 DEX 中确认的 `MainActivity.isNeedDelay()Z` 实例门控，方法体转调混淆方法 `Hf()`。`UiHooks.installStartupDelay()` 将其置为 false，避免依赖同包调用链中的内部 getter。
 
 ### UI-03 首页模块
 
@@ -131,7 +120,7 @@ checkcast；而且原方法还负责设置 `mEmitter`、订阅 ViewModel 的 Liv
 | `MixContainerData.getResources()List` | ✅ 存在 |
 | `DiscoveryBlockData.getBlockList()List` | ✅ 存在 |
 
-**UI-03 结论：坐标正确。问题只在设置页没有输入框（hideSet 恒为空）。**
+**UI-03 结论：坐标和设置链路均已接通。美化页提供 blockCode 输入项，安装时通过 `getHomeBlocksFilter()` 生成 hideSet。**
 
 ### UI-04 顶部频道
 
@@ -141,7 +130,7 @@ checkcast；而且原方法还负责设置 `mEmitter`、订阅 ViewModel 的 Liv
 | `HomeTopTabInfo.getCanDelete()Boolean` | ✅ 存在 |
 | `HomeTopTabInfo.getCanDrag()Boolean` | ✅ 存在 |
 
-**UI-04 结论：坐标正确。问题在 keepSet 读错了 key。**
+**UI-04 结论：坐标正确。当前 `UiHooks.install()` 从 `getTopChannelsKeep()` 读取 keepSet，美化页提供对应输入项。**
 
 ### UI-07 引导
 
@@ -164,7 +153,7 @@ checkcast；而且原方法还负责设置 `mEmitter`、订阅 ViewModel 的 Liv
 | `MusicOaidUploadManager.o(String)V` | ✅ public static final ← **真正的入口** |
 | `AdOaidUploadTask.init()V` | ✅ 存在（8 条指令） |
 
-⚠️ **需改**：`o(String)` 才是一切的起点（`init()` 里调的就是它），应优先 hook 它。
+**当前状态：已实现。** `PrivacyHooks.installOaid()` 优先跳过 `o(String)`，并保留 `v/p/r(String)` 与 `u()` 作为兜底。
 
 ### PV-02 日志写盘
 
@@ -178,7 +167,7 @@ checkcast；而且原方法还负责设置 `mEmitter`、订阅 ViewModel 的 Liv
 - `forceUpload()V` ✅ public
 - `logMonitor(...)` / `logRealTimeMonitor(...)` ✅ public
 
-⚠️ **需改**：`logApm` 的参数是 `com.alibaba.fastjson.JSONObject`（不是 `org.json`），已用名字匹配解决。
+**当前状态：已处理。** `logApm` 用参数类型名匹配 `com.alibaba.fastjson.JSONObject`，不依赖 `org.json.JSONObject`。
 
 ### PV-05 监控开关
 
@@ -186,14 +175,11 @@ checkcast；而且原方法还负责设置 `mEmitter`、订阅 ViewModel 的 Liv
 
 ---
 
-## 需要彻底重写的
+## 当前实现状态（2026-12-24）
 
-| 项 | 原因 |
-|---|---|
-| AD-02 | 找错方法名，4 个真实入口都没挂上 |
-| AD-04 | 已改为跳过 `showAdLargeView` / `showAdMediumView`；**不**拦 `createViewInstance`（返回类型 + manager 状态） |
-| AD-09 | `AdAudioClipManager` 无 View getter，要改 hook `e(String,String)` / `isPlaying()` |
-| UI-01 | 找错类，应 hook `CMUpdateConfig.hasNewVersion()` |
-| UI-02 | 找错方法，应 hook `isNeedDelayStart()` |
-| PV-01 | 漏了真正的入口 `o(String)` |
-| UI-03 / UI-04 设置页 | 缺输入框，key 读错 |
+- AD-02：四种运营广告弹窗入口已分别 hook，登录弹窗保留。
+- AD-04：Manager 大/中卡片与三种独立搜索广告卡片均按各自绑定入口跳过；RN 容器照常初始化。
+- AD-09：音频贴片使用启动入口与播放状态方法处理，不替换不存在的 View getter。
+- UI-01 / UI-02：更新弹窗和启动延迟分别落在已验证的真实方法上。
+- UI-03 / UI-04：首页模块、顶部频道和底栏保留清单均有设置输入项并读取对应 key。
+- PV-01：OAID 上传入口 `o(String)` 已拦截，并保留底层兜底。

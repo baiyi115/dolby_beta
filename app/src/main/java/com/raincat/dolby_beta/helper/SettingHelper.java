@@ -182,10 +182,10 @@ public class SettingHelper {
     public static final String ui_top_channels_keep_title = "保留的频道名（逗号分隔）";
     public static final String ui_top_channels_keep_default = "";
 
-    // Privacy: its own sub-page, all off by default
+    // Privacy: its own sub-page, values default individually
 
     public static final String privacy_title = "隐私保护";
-    public static final String privacy_sub = "OAID、日志写盘、启动任务、APM、统计、剪贴板";
+    public static final String privacy_sub = "OAID、日志写盘、启动任务、APM、统计、剪贴板、分享链接";
 
     public static final String pv_oaid_key = "β_pv_oaid_key";
     public static final String pv_oaid_title = "OAID 拦截";
@@ -225,6 +225,7 @@ public class SettingHelper {
     public static final String unm_search_album_sub = "SEARCH_ALBUM=true，对未匹配单曲启用专辑维度二次搜索";
 
     public static final String unm_min_br_key = "β_unm_min_br_key";
+    public static final String unm_min_br_enabled_key = "β_unm_min_br_enabled_key";
     public static final String unm_min_br_title = "最低码率下限";
     public static final String unm_min_br_default = "128000";
 
@@ -242,12 +243,12 @@ public class SettingHelper {
 
     public static final String unm_auto_restart_key = "β_unm_auto_restart_key";
     public static final String unm_auto_restart_title = "代理守护与自动重启";
-    public static final String unm_auto_restart_sub = "检测本地 Node 代理端口可用性与进程存活，异常自动恢复";
+    public static final String unm_auto_restart_sub = "本地代理启动后监测端口可用性，异常自动重启；修改后重新启动代理生效";
 
     // 9.5.81 深度界面净化与隐私增强
     public static final String ui_bottom_tabs_keep_key = "β_ui_bottom_tabs_keep_key";
     public static final String ui_bottom_tabs_keep_title = "底栏保留 Tab";
-    public static final String ui_bottom_tabs_keep_sub = "勾选需要保留的底部导航页，默认仅保留推荐(main)与我的(mine)";
+    public static final String ui_bottom_tabs_keep_sub = "输入逗号分隔的 Tab code，默认 main,mine；清空后恢复默认";
     public static final String ui_bottom_tabs_keep_default = "main,mine";
 
     public static final String ui_sidebar_clean_key = "β_ui_sidebar_clean_key";
@@ -359,6 +360,7 @@ public class SettingHelper {
         settingMap.put(unm_select_max_br_key, sharedPreferences.getBoolean(unm_select_max_br_key, true));
         settingMap.put(unm_search_album_key, sharedPreferences.getBoolean(unm_search_album_key, true));
         settingMap.put(unm_proxy_toast_key, sharedPreferences.getBoolean(unm_proxy_toast_key, false));
+        settingMap.put(unm_min_br_enabled_key, sharedPreferences.getBoolean(unm_min_br_enabled_key, false));
         settingMap.put(unm_auto_restart_key, sharedPreferences.getBoolean(unm_auto_restart_key, true));
         settingMap.put(ui_sidebar_clean_key, sharedPreferences.getBoolean(ui_sidebar_clean_key, true));
         settingMap.put(ui_search_hotword_clean_key, sharedPreferences.getBoolean(ui_search_hotword_clean_key,

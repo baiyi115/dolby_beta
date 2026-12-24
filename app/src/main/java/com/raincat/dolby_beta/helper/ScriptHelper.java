@@ -24,6 +24,7 @@ import java.security.KeyManagementException;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocketFactory;
@@ -44,6 +45,10 @@ public class ScriptHelper {
     };
 
     private static final AtomicBoolean proxyReadyMonitorStarted = new AtomicBoolean(false);
+    private static final AtomicBoolean proxyLifetimeMonitorStarted = new AtomicBoolean(false);
+    private static final AtomicBoolean proxyRestartInProgress = new AtomicBoolean(false);
+    private static final AtomicInteger proxyRestartAttempts = new AtomicInteger(0);
+    private static volatile boolean localProxyWanted;
 
     @SuppressLint("StaticFieldLeak")
     private static Context neteaseContext;
@@ -306,6 +311,7 @@ public class ScriptHelper {
     }
 
     public static void startScript() {
+        localProxyWanted = true;
         final SettingHelper settings = SettingHelper.getInstance();
         final int port = settings.getProxyPort();
         XposedCompat.logInfo("UNM local script starting: scriptPath=" + scriptPath
@@ -323,7 +329,7 @@ public class ScriptHelper {
         boolean enableFlac = settings.isProxyFlacEnabled();
         String minBr = sanitizeShellValue(settings.getUnmMinBr());
         if (TextUtils.isEmpty(minBr)) minBr = SettingHelper.unm_min_br_default;
-        if (!settings.getSetting(SettingHelper.unm_min_br_key)) {
+        if (!settings.getSetting(SettingHelper.unm_min_br_enabled_key)) {
             minBr = settings.isProxyPriorityEnabled() ? "320000" : "96000";
         }
 
@@ -417,13 +423,15 @@ public class ScriptHelper {
             return;
         new Thread(() -> {
             boolean ready = false;
-            for (int i = 0; i < 30; i++) {
+            for (int i = 0; i < 30 && localProxyWanted; i++) {
                 if (isProxyReachable("127.0.0.1", port)) {
                     ready = true;
+                    proxyRestartAttempts.set(0);
                     ExtraHelper.setExtraDate(ExtraHelper.SCRIPT_STATUS, "1");
                     DiagnosticsRegistry.setProxyState("运行中", "127.0.0.1:" + port, queryNodePid());
                     XposedCompat.logInfo("UNM proxy ready by port probe: 127.0.0.1:" + port);
                     clearHostSongUrlInfoCache(context);
+                    watchProxyLifetime(port);
                     break;
                 }
                 try {
@@ -433,15 +441,71 @@ public class ScriptHelper {
                     break;
                 }
             }
-            if (!ready) {
+            if (!ready && localProxyWanted) {
                 DiagnosticsRegistry.setProxyState("启动失败", "127.0.0.1:" + port, -1L);
                 XposedCompat.logError("UNM proxy not ready after 15s: 127.0.0.1:" + port);
+                requestLocalProxyRestart(port);
             }
             proxyReadyMonitorStarted.set(false);
         }, "UNM-proxy-ready").start();
     }
 
+    private static void watchProxyLifetime(final int port) {
+        if (!proxyLifetimeMonitorStarted.compareAndSet(false, true))
+            return;
+        new Thread(() -> {
+            try {
+                while (localProxyWanted) {
+                    Thread.sleep(10_000);
+                    if (!localProxyWanted)
+                        break;
+                    SettingHelper settings = SettingHelper.getInstance();
+                    if (settings == null || !settings.isUnmAutoRestart())
+                        continue;
+                    if (!isProxyReachable("127.0.0.1", port)) {
+                        XposedCompat.logError("UNM local proxy health check failed; requesting restart");
+                        requestLocalProxyRestart(port);
+                        break;
+                    }
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                proxyLifetimeMonitorStarted.set(false);
+            }
+        }, "UNM-proxy-watchdog").start();
+    }
+
+    private static void requestLocalProxyRestart(final int port) {
+        SettingHelper settings = SettingHelper.getInstance();
+        if (!localProxyWanted || settings == null || !settings.isUnmAutoRestart()
+                || !proxyRestartInProgress.compareAndSet(false, true))
+            return;
+
+        int attempt = proxyRestartAttempts.incrementAndGet();
+        if (attempt > 3) {
+            proxyRestartInProgress.set(false);
+            XposedCompat.logError("UNM auto-restart limit reached; manual restart required");
+            return;
+        }
+        DiagnosticsRegistry.setProxyState("重启中", "127.0.0.1:" + port, -1L);
+        new Thread(() -> {
+            try {
+                Thread.sleep(attempt * 2_000L);
+                SettingHelper current = SettingHelper.getInstance();
+                if (localProxyWanted && current != null && current.isUnmAutoRestart())
+                    startScript();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                proxyRestartInProgress.set(false);
+            }
+        }, "UNM-proxy-restart").start();
+    }
+
     public static void stopScript() {
+        localProxyWanted = false;
+        proxyRestartAttempts.set(0);
         Tools.shell(new Command(0, STOP_PROXY));
         DiagnosticsRegistry.setProxyState("已停止", "127.0.0.1:" + SettingHelper.getInstance().getProxyPort(), -1L);
     }

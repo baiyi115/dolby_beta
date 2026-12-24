@@ -73,6 +73,32 @@ public final class AdMiscHooks {
                 PortKit.findMethod(cls, "showAdLargeView"));
         PortKit.installSkipDefault("searchad RNSearchAdViewManger#showAdMediumView",
                 PortKit.findMethod(cls, "showAdMediumView"));
+
+        Class<?> ad = PortKit.findClass(Profile9581.AD_META, cl);
+        Class<?> function1 = PortKit.findClass("kotlin.jvm.functions.Function1", cl);
+        if (ad == null || function1 == null) {
+            return;
+        }
+
+        Class<?> clickStay = PortKit.findClass(Profile9581.SEARCH_AD_CLICK_STAY, cl);
+        if (clickStay != null) {
+            PortKit.installSkipDefault("searchad SearchAdItemClickStayView#a",
+                    PortKit.findMethod(clickStay, "a", ad, int.class, boolean.class,
+                            function1, function1));
+        }
+
+        Class<?> clickStayMedium = PortKit.findClass(Profile9581.SEARCH_AD_CLICK_STAY_MEDIUM, cl);
+        if (clickStayMedium != null) {
+            PortKit.installSkipDefault("searchad SearchAdItemClickStayMediumView#a",
+                    PortKit.findMethod(clickStayMedium, "a", ad, int.class, boolean.class,
+                            function1, function1));
+        }
+
+        Class<?> lpRt = PortKit.findClass(Profile9581.SEARCH_AD_LP_RT_V1, cl);
+        if (lpRt != null) {
+            PortKit.installSkipDefault("searchad SearchAdItemLpRtViewV1#g",
+                    PortKit.findMethod(lpRt, "g", ad, int.class, function1));
+        }
     }
 
     // preload

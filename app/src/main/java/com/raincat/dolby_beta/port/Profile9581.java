@@ -92,6 +92,12 @@ public final class Profile9581 {
             "com.netease.cloudmusic.music.biz.search.complex.viewholder.ad.SearchAdItemLargeView";
     public static final String SEARCH_AD_MEDIUM =
             "com.netease.cloudmusic.music.biz.search.complex.viewholder.ad.SearchAdItemMediumView";
+    public static final String SEARCH_AD_CLICK_STAY =
+            "com.netease.cloudmusic.music.biz.search.complex.viewholder.ad.SearchAdItemClickStayView";
+    public static final String SEARCH_AD_CLICK_STAY_MEDIUM =
+            "com.netease.cloudmusic.music.biz.search.complex.viewholder.ad.SearchAdItemClickStayMediumView";
+    public static final String SEARCH_AD_LP_RT_V1 =
+            "com.netease.cloudmusic.music.biz.search.complex.viewholder.ad.SearchAdItemLpRtViewV1";
 
     public static final String AD_COLD_BOOT =
             "com.netease.cloudmusic.process.task.main.create.AdColdBootEntranceTask";

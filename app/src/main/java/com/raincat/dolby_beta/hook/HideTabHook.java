@@ -43,7 +43,7 @@ public class HideTabHook {
                         // Host CN builds render the tab titles in Chinese, other builds in
                         // English, so both spellings must be matched.
                         if ((tabName.contains("我的") && tabName.contains("发现")) || (tabName.contains("mine") &&
-                                tabName.contains("find"))) {
+                                (tabName.contains("main") || tabName.contains("find")))) {
                             String[] strings = new String[2];
                             strings[0] = tabNames[0];
                             strings[1] = tabNames[1];
@@ -156,12 +156,22 @@ public class HideTabHook {
         return null;
     }
 
-    /** Tab codes kept by the legacy pre-9.0 tab-hiding path; a fresh list per call. */
+    /** Tab codes kept by the legacy tab-hiding path, preserving the configured order. */
     private static List<String> pinnedTabCodes() {
-        List<String> list = new ArrayList<>();
-        list.add("mine");
-        list.add("main");
-        list.add("follow");
-        return list;
+        String configured = SettingHelper.getInstance().getBottomTabsKeep();
+        List<String> tabs = new ArrayList<>();
+        if (configured != null) {
+            for (String item : configured.split(",")) {
+                String code = item.trim();
+                if (!code.isEmpty() && !tabs.contains(code))
+                    tabs.add(code);
+            }
+        }
+        if (tabs.size() < 2) {
+            tabs.clear();
+            tabs.add("main");
+            tabs.add("mine");
+        }
+        return tabs;
     }
 }
