@@ -10,7 +10,7 @@ import java.lang.reflect.Method;
 
 public class CdnHook {
     public CdnHook(Context context, int versionCode) {
-        if (versionCode < 138)
+        if (versionCode < 138 || versionCode == com.raincat.dolby_beta.port.Profile9581.VERSION_CODE)
             return;
         for (Method m : ClassHelper.HttpInterceptor.getMethodList(context))
             XposedCompat.hookMethod(m, new MethodHook() {

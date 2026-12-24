@@ -9,6 +9,7 @@ import android.os.Environment;
 
 import com.raincat.dolby_beta.helper.AdCleanupHelper;
 import com.raincat.dolby_beta.helper.ClassHelper;
+import com.raincat.dolby_beta.helper.DiagnosticsRegistry;
 import com.raincat.dolby_beta.helper.ExtraHelper;
 import com.raincat.dolby_beta.helper.ProcessBroadcast;
 import com.raincat.dolby_beta.helper.SettingHelper;
@@ -81,7 +82,7 @@ public class Hook {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) throws Throwable {
                         final Context context = (Context) param.thisObject;
-                        final long hookStart = System.currentTimeMillis();
+                        final long hookStart = android.os.SystemClock.elapsedRealtime();
                         final int versionCode = context.getPackageManager().getPackageInfo(PACKAGE_NAME, 0).versionCode;
 
                         ExtraHelper.init(context);
@@ -110,22 +111,39 @@ public class Hook {
                             installAll(alwaysSpecs(context, versionCode));
 
                             if (!SettingHelper.getInstance().getSetting(SettingHelper.master_key)) {
+                                DiagnosticsRegistry.recordStartup(versionCode, android.os.SystemClock.elapsedRealtime() - hookStart, false);
                                 XposedCompat.logInfo("master switch off, hooks skipped");
                                 return;
                             }
                             installAll(immediateSpecs(context, versionCode));
-                            XposedCompat.logInfo("main-process immediate hooks installed, elapsed="
-                                    + (System.currentTimeMillis() - hookStart) + "ms");
-                            XposedCompat.logSummary("main-process immediate hooks");
-                            ClassHelper.getCacheClassList(context, versionCode, () -> {
+                            final boolean fastProfile = portProfileMatches(versionCode);
+                            if (fastProfile) {
+                                // 9.5.81 verified coordinates: install deferred hooks directly with
+                                // zero ClassHelper DEX scan and zero DexKit native bridge load.
                                 installAll(deferredSpecs(context, versionCode));
-
-                                XposedCompat.logInfo("main-process deferred hooks ready, elapsed="
-                                        + (System.currentTimeMillis() - hookStart) + "ms");
-                                XposedCompat.logSummary("main-process deferred hooks");
+                                long elapsed = android.os.SystemClock.elapsedRealtime() - hookStart;
+                                DiagnosticsRegistry.recordStartup(versionCode, elapsed, true);
+                                XposedCompat.logInfo("main-process hooks ready (direct installation), elapsed="
+                                        + elapsed + "ms");
+                                XposedCompat.logSummary("main-process fast hooks");
                                 mainProcessInit = true;
                                 maybeHookPlayProcess(context);
-                            });
+                            } else {
+                                XposedCompat.logInfo("main-process immediate hooks installed, elapsed="
+                                        + (android.os.SystemClock.elapsedRealtime() - hookStart) + "ms");
+                                XposedCompat.logSummary("main-process immediate hooks");
+                                ClassHelper.getCacheClassList(context, versionCode, () -> {
+                                    installAll(deferredSpecs(context, versionCode));
+                                    DiagnosticsRegistry.recordStartup(versionCode,
+                                            android.os.SystemClock.elapsedRealtime() - hookStart, false);
+
+                                    XposedCompat.logInfo("main-process deferred hooks ready, elapsed="
+                                            + (android.os.SystemClock.elapsedRealtime() - hookStart) + "ms");
+                                    XposedCompat.logSummary("main-process deferred hooks");
+                                    mainProcessInit = true;
+                                    maybeHookPlayProcess(context);
+                                });
+                            }
                             ProcessBroadcast.registerReceiver(context, new BroadcastReceiver() {
                                 @Override
                                 public void onReceive(Context c, Intent intent) {
@@ -155,11 +173,17 @@ public class Hook {
                                             return;
                                         playDeferredInstalled = true;
                                         XposedCompat.logInfo("broadcast received: " + ProcessBroadcast.HOOK_PLAY_PROCESS);
-                                        ClassHelper.getCacheClassList(context, versionCode, () -> {
+                                        if (portProfileMatches(versionCode)) {
                                             installAll(playDeferredSpecs(context, versionCode));
-                                            XposedCompat.logInfo("play-process immediate hooks ready before deferred hooks");
+                                            XposedCompat.logInfo("play-process deferred hooks ready (fast path)");
                                             XposedCompat.logSummary("play-process hooks");
-                                        });
+                                        } else {
+                                            ClassHelper.getCacheClassList(context, versionCode, () -> {
+                                                installAll(playDeferredSpecs(context, versionCode));
+                                                XposedCompat.logInfo("play-process immediate hooks ready before deferred hooks");
+                                                XposedCompat.logSummary("play-process hooks");
+                                            });
+                                        }
                                     }
                                 }
                             }, ProcessBroadcast.playProcessFilter());
@@ -255,7 +279,12 @@ public class Hook {
                                 || SettingHelper.getInstance().getSetting(SettingHelper.ui_player_hints_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.ui_search_guide_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.ui_lyrics_hint_key)
-                                || SettingHelper.getInstance().getSetting(SettingHelper.ui_community_live_key)),
+                                || SettingHelper.getInstance().getSetting(SettingHelper.ui_community_live_key)
+                                || SettingHelper.getInstance().getSetting(SettingHelper.ui_sidebar_clean_key)
+                                || SettingHelper.getInstance().getSetting(SettingHelper.ui_search_hotword_clean_key)
+                                || SettingHelper.getInstance().getSetting(SettingHelper.ui_player_widget_clean_key)
+                                || SettingHelper.getInstance().getSetting(SettingHelper.ui_player_menu_clean_key)
+                                || SettingHelper.getInstance().getSetting(SettingHelper.beauty_tab_hide_key)),
                         () -> UiHooks.install(context)),
                 new HookSpec("PrivacyHooks",
                         () -> portProfileMatches(versionCode)
@@ -264,7 +293,8 @@ public class Hook {
                                 || SettingHelper.getInstance().getSetting(SettingHelper.pv_apm_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.pv_stats_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.pv_clipboard_key)
-                                || SettingHelper.getInstance().getSetting(SettingHelper.pv_startup_blacklist_key)),
+                                || SettingHelper.getInstance().getSetting(SettingHelper.pv_startup_blacklist_key)
+                                || SettingHelper.getInstance().getSetting(SettingHelper.privacy_share_track_clean_key)),
                         () -> PrivacyHooks.install(context)));
     }
 

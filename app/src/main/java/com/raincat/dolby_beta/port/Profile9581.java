@@ -235,6 +235,56 @@ public final class Profile9581 {
             PLAYER_AIDJ_GUIDE
     ));
 
+    // ------------------------------------------------------------------ 9.5.81 verified direct coordinates
+    /** 9.5.81 API request object (p() -> JSONObject, s() -> String, p1() -> String). */
+    public static final String API_REQUEST_CLASS = "g42.a";
+    /** 9.5.81 main bottom-tab ViewModel companion: synthetic static tab-filter method. */
+    public static final String MAIN_NAV_COMPANION = "nh0.o$a";
+    /** 9.5.81 left navigation drawer account list result wrapper. */
+    public static final String SIDEBAR_LIST_RESULT =
+            "com.netease.cloudmusic.music.biz.sidebar.account.j";
+    /** 9.5.81 left navigation drawer AccountItem. */
+    public static final String SIDEBAR_ACCOUNT_ITEM =
+            "com.netease.cloudmusic.music.biz.sidebar.account.AccountItem";
+    /** 9.5.81 left navigation drawer dynamic promo config. */
+    public static final String SIDEBAR_DYNAMIC_CONFIG =
+            "com.netease.cloudmusic.music.biz.sidebar.meta.MainDrawerDynamicConfig";
+    /** 9.5.81 SearchGuide promotional placeholder metadata. */
+    public static final String SEARCH_GUIDE_META = "com.netease.cloudmusic.meta.SearchGuide";
+    /** 9.5.81 player "..." secondary menu VO. */
+    public static final String PLAY_PAGE_MORE_VO = "com.netease.cloudmusic.more.PlayPageMoreVO";
+    public static final String PLAY_PAGE_MORE_VO_COMPANION =
+            "com.netease.cloudmusic.more.PlayPageMoreVO$a";
+    /** 9.5.81 song-list action bottom sheet and its builder. */
+    public static final String RESOURCE_ACTION_BOTTOM_SHEET =
+            "com.netease.cloudmusic.ui.BottomSheetDialog.ResourceActionBottomSheet";
+    public static final String RESOURCE_ACTION_SHEET_BUILDER =
+            "com.netease.cloudmusic.ui.BottomSheetDialog.ResourceActionBottomSheet$Builder";
+    /** 9.5.81 ShareInfo metadata carrying share/deeplink URLs. */
+    public static final String SHARE_INFO = "com.netease.cloudmusic.meta.ShareInfo";
+    /** 9.5.81 cookie store classes (direct named, no DEX scan needed). */
+    public static final String COOKIE_STORE_ABS =
+            "com.netease.cloudmusic.network.cookie.store.AbsCookieStore";
+    public static final String COOKIE_STORE_IMPL =
+            "com.netease.cloudmusic.network.cookie.store.CloudMusicCookieStore";
+    /** 9.5.81 player page clutter widget classes (verified from APK dex descriptors). */
+    public static final String PLAYER_AD_ACTION_VIEW =
+            "com.netease.cloudmusic.ui.ad.player.AdPlayerActionView";
+    public static final String PLAYER_MENU_LIVE_VIEW =
+            "com.netease.cloudmusic.module.hint.view.PlayerMenuLiveView";
+    public static final String PLAYER_MENU_ANIMATION_VIEW =
+            "com.netease.cloudmusic.module.hint.view.PlayerMenuAnimationView";
+    public static final String PLAYER_MORE_BREATH_HINT_VIEW =
+            "com.netease.cloudmusic.module.hint.view.PlayerMoreBreathHintView";
+    public static final String PLAYER_SEARCH_VIEW =
+            "com.netease.cloudmusic.module.hint.view.PlayerSearchView";
+    public static final String PLAYER_TSSONG_SHEET =
+            "com.netease.cloudmusic.module.player.ui.LoginAndDrawNewUserVIPThenDownloadTSSongBottomSheet";
+    public static final String NEW_RESOURCE_ACTION_SHEET =
+            "com.netease.cloudmusic.more.NewResourceActionBottomSheet";
+    public static final String NEW_RESOURCE_ACTION_SHEET_BUILDER =
+            "com.netease.cloudmusic.more.NewResourceActionBottomSheet$Builder";
+
     private Profile9581() {
     }
 }

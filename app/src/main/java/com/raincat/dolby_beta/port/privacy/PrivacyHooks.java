@@ -24,6 +24,8 @@ public final class PrivacyHooks {
         }
         ClassLoader cl = context.getClassLoader();
 
+        if (s.isPrivacyEnabled(SettingHelper.privacy_share_track_clean_key))
+            ShareCleanHook.install(cl);
         if (s.isPrivacyEnabled(SettingHelper.pv_oaid_key)) {
             installOaid(cl);
         }

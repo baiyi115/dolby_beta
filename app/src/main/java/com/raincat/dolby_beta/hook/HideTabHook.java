@@ -9,21 +9,24 @@ import android.content.Intent;
 import com.raincat.dolby_beta.helper.ClassHelper;
 import com.raincat.dolby_beta.helper.DexKitHelper;
 import com.raincat.dolby_beta.helper.SettingHelper;
+import com.raincat.dolby_beta.port.PortKit;
+import com.raincat.dolby_beta.port.Profile9581;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+
 import java.util.List;
+import java.util.Set;
 
 public class HideTabHook {
-    private static boolean loggedNavigationPatch = false;
 
     public HideTabHook(Context context, int versionCode) {
         if (!SettingHelper.getInstance().isEnable(SettingHelper.beauty_tab_hide_key) || versionCode < 138)
             return;
 
         if (versionCode >= 9000000) {
-            if (hookNavigationTabState(context))
+            if (hookNavigationTabState(context, versionCode) || versionCode == Profile9581.VERSION_CODE)
                 return;
         }
 
@@ -39,9 +42,11 @@ public class HideTabHook {
                         String tabName = Arrays.toString(tabNames);
                         // Host CN builds render the tab titles in Chinese, other builds in
                         // English, so both spellings must be matched.
-                        if ((tabName.contains("我的") && tabName.contains("发现")) || (tabName.contains("mine") && tabName.contains("main"))) {
+                        if ((tabName.contains("我的") && tabName.contains("发现")) || (tabName.contains("mine") &&
+                                tabName.contains("find"))) {
                             String[] strings = new String[2];
-                            System.arraycopy(tabNames, 0, strings, 0, 2);
+                            strings[0] = tabNames[0];
+                            strings[1] = tabNames[1];
                             param.args[0] = strings;
                             XposedCompat.logInfo("HideTabHook: " + method.getName()
                                     + " titles " + tabName + " -> " + Arrays.toString(strings));
@@ -98,63 +103,33 @@ public class HideTabHook {
         }
     }
 
-    private static boolean hookNavigationTabState(Context context) {
-        Method updateMethod = findNavigationTabUpdateMethod(context);
-        if (updateMethod == null) {
-            XposedCompat.logError("HideTabHook: main navigation state method not found");
+    private static boolean hookNavigationTabState(Context context, int versionCode) {
+        ClassLoader cl = context.getClassLoader();
+        Method method = PortKit.findMethod(PortKit.findClass(Profile9581.MAIN_NAV_COMPANION, cl),
+                "x", List.class, boolean.class);
+        if (method == null && versionCode == Profile9581.VERSION_CODE) {
+            method = PortKit.findMethod(PortKit.findClass("nh0.o$Companion", cl), "x", List.class, boolean.class);
+        }
+        if (method == null && versionCode != Profile9581.VERSION_CODE)
+            method = findNavigationTabUpdateMethod(context);
+        if (method == null) {
+            XposedCompat.noteHookFailed("底栏", new NoSuchMethodException("navigation.x"));
             return false;
         }
-
-        XposedCompat.hookMethod(updateMethod, new MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                super.beforeHookedMethod(param);
-                try {
-                    if (!(param.args[0] instanceof List))
-                        return;
-                    @SuppressWarnings("unchecked")
-                    List<Object> original = (List<Object>) param.args[0];
-                    if (original == null || original.isEmpty())
-                        return;
-
-                    boolean hasMine = false;
-                    boolean hasMain = false;
-                    List<Object> filtered = new ArrayList<>();
-                    for (Object item : original) {
-                        if (item == null)
-                            continue;
-                        Object tabCodeObject = callMethod(item, "getTabCode");
-                        String tabCode = tabCodeObject == null ? "" : tabCodeObject.toString();
-                        if ("mine".equals(tabCode)) {
-                            hasMine = true;
-                            filtered.add(item);
-                        } else if ("main".equals(tabCode)) {
-                            hasMain = true;
-                            filtered.add(item);
-                        }
-                    }
-                    if (!hasMine || !hasMain) {
-                        if (!loggedNavigationPatch) {
-                            XposedCompat.logInfo("HideTabHook: navigation tab list ignored, mine=" + hasMine
-                                    + ", main=" + hasMain + ", size=" + original.size());
-                            loggedNavigationPatch = true;
-                        }
-                        return;
-                    }
-
-                    param.args[0] = filtered;
-                    if (!loggedNavigationPatch) {
-                        XposedCompat.logInfo("HideTabHook: navigation tabs filtered, " + original.size()
-                                + " -> " + filtered.size() + ", method=" + updateMethod);
-                        loggedNavigationPatch = true;
-                    }
-                } catch (Throwable t) {
-                    XposedCompat.log(t);
+        Set<String> keep = SettingHelper.parseCsvSet(SettingHelper.getInstance().getBottomTabsKeep());
+        if (keep.size() < 2) return true;
+        return PortKit.install("底栏", method, new MethodHook() {
+            @Override protected void beforeHookedMethod(MethodHookParam param) {
+                if (!(param.args[0] instanceof List)) return;
+                List<?> tabs = (List<?>) param.args[0];
+                List<?> selected = com.raincat.dolby_beta.port.ui.MenuSelection.tabs(tabs, keep,
+                        tab -> callMethod(tab, "getTabCode"));
+                if (selected != tabs) {
+                    param.args[0] = selected;
+                    PortKit.hit("底栏精简");
                 }
             }
         });
-        XposedCompat.logInfo("HideTabHook: navigation state hook installed, method=" + updateMethod);
-        return true;
     }
 
     private static Method findNavigationTabUpdateMethod(Context context) {
@@ -181,7 +156,7 @@ public class HideTabHook {
         return null;
     }
 
-    /** Tab codes kept by the tab-hiding feature; a fresh list per call. */
+    /** Tab codes kept by the legacy pre-9.0 tab-hiding path; a fresh list per call. */
     private static List<String> pinnedTabCodes() {
         List<String> list = new ArrayList<>();
         list.add("mine");

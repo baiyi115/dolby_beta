@@ -10,6 +10,32 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class PortKit {
 
     private static final Set<String> sHitLogged = ConcurrentHashMap.newKeySet();
+    private static final java.util.concurrent.atomic.AtomicInteger sHitCount =
+            new java.util.concurrent.atomic.AtomicInteger(0);
+    private static final ConcurrentHashMap<String, java.lang.reflect.Field> sFieldCache =
+            new ConcurrentHashMap<>();
+
+    public static int getHitCount() {
+        return sHitCount.get();
+    }
+
+    /** Cached field lookup for hot paths; avoids repeated getDeclaredField hierarchy walks. */
+    public static java.lang.reflect.Field cachedField(Class<?> cls, String name) {
+        if (cls == null || name == null) return null;
+        String key = cls.getName() + "#" + name;
+        java.lang.reflect.Field f = sFieldCache.get(key);
+        if (f != null) return f;
+        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field found = c.getDeclaredField(name);
+                found.setAccessible(true);
+                sFieldCache.putIfAbsent(key, found);
+                return found;
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
 
     private PortKit() {
     }
@@ -124,7 +150,7 @@ public final class PortKit {
         }
         try {
             XposedCompat.hookMethod(m, hook);
-            XposedCompat.logInfo("PortKit registered " + label);
+            if (XposedCompat.isDebug()) XposedCompat.logDebug("PortKit registered " + label);
             return true;
         } catch (Throwable t) {
             XposedCompat.logError("PortKit hook failed " + label);
@@ -137,7 +163,8 @@ public final class PortKit {
 
     /** Logs the first hit only. */
     public static void hit(String label) {
-        if (sHitLogged.add(label)) {
+        sHitCount.incrementAndGet();
+        if (XposedCompat.isDebug() && sHitLogged.add(label)) {
             XposedCompat.logInfo("PortKit hit " + label);
         }
     }
@@ -147,7 +174,7 @@ public final class PortKit {
         return new MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
-                hit(label + " -> " + value);
+                hit(label);
                 param.setResult(value);
             }
         };

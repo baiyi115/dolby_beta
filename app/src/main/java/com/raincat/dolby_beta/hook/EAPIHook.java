@@ -67,15 +67,17 @@ public class EAPIHook {
     private void modifyResponse(MethodHook.MethodHookParam param) {
         Object response;
         try {
+            // Lock-free volatile fast exit: avoids response/request reflection on every HTTP call
+            // when both local black-VIP and source proxy are disabled.
+            SettingHelper settings = SettingHelper.getInstance();
+            if (settings == null || (!settings.isBlackEnabled() && !settings.isProxyMasterEnabled()))
+                return;
             response = param.getResult();
             if (response == null)
                 return;
             Object request = XposedCompat.callMethod(response, "request");
             String path = requestPath(request);
-            if (TextUtils.isEmpty(path) || !isSupportedPath(path))
-                return;
-            if (!SettingHelper.getInstance().isEnable(SettingHelper.black_key)
-                    && !SettingHelper.getInstance().isEnable(SettingHelper.proxy_master_key))
+            if (TextUtils.isEmpty(path) || !needsFullBody(path))
                 return;
 
             if (!needsFullBody(path))
@@ -201,13 +203,16 @@ public class EAPIHook {
         Object url = XposedCompat.callMethod(request, "url");
         if (url == null)
             return request.toString();
-        Object path = XposedCompat.callMethod(url, "encodedPath");
-        if (path == null)
-            return url.toString();
+        Object pathObj = XposedCompat.callMethod(url, "encodedPath");
+        String path = pathObj != null ? pathObj.toString() : url.toString();
+        // Only audio_effect carries its selector in the query string; skip encodedQuery()
+        // reflection and string concatenation for all other API traffic.
+        if (!path.contains("audio_effect") && !path.contains("sound/mobile"))
+            return path;
         Object query = XposedCompat.callMethod(url, "encodedQuery");
         if (query instanceof String && !((String) query).isEmpty())
-            return path.toString() + "?" + query;
-        return path.toString();
+            return path + "?" + query;
+        return path;
     }
 
     private String modifyByPath(String path, Object request, String original) throws Throwable {

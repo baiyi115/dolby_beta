@@ -62,7 +62,8 @@ public final class UiHooks {
         if (s.isUiEnabled(SettingHelper.ui_player_hints_key)) {
             installPlayerHints(cl);
         }
-        if (s.isUiEnabled(SettingHelper.ui_search_guide_key)) {
+        if (s.isUiEnabled(SettingHelper.ui_search_guide_key)
+                || s.isUiEnabled(SettingHelper.ui_search_hotword_clean_key)) {
             installSearchGuide(cl);
         }
         if (s.isUiEnabled(SettingHelper.ui_lyrics_hint_key)) {
@@ -70,6 +71,13 @@ public final class UiHooks {
         }
         if (s.isUiEnabled(SettingHelper.ui_community_live_key)) {
             installCommunityLive(cl);
+        }
+        if (s.isUiEnabled(SettingHelper.ui_sidebar_clean_key)) {
+            SidebarHook.install(context);
+        }
+        if (s.isUiEnabled(SettingHelper.ui_player_widget_clean_key)
+                || s.isUiEnabled(SettingHelper.ui_player_menu_clean_key)) {
+            PlayerCleanHook.install(context);
         }
     }
 
@@ -286,6 +294,19 @@ public final class UiHooks {
         Class<?> cls = PortKit.findClass(Profile9581.SEARCH_GUIDE, cl);
         if (cls == null) {
             return;
+        }
+        // 9.5.81 DiscoverySearchBar#a2 checks searchGuide.isValid(): returning false cleanly
+        // reverts the hint to NetEase's native "搜索" placeholder without promo flicker.
+        Method isValid = PortKit.findMethod(cls, "isValid");
+        if (isValid != null) {
+            installOnce("searchguide SearchGuide#isValid", isValid, new MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    PortKit.hit("searchguide SearchGuide.isValid -> false");
+                    com.raincat.dolby_beta.helper.DiagnosticsRegistry.noteSearchHintBlocked();
+                    param.setResult(false);
+                }
+            });
         }
         for (Method m : cls.getDeclaredMethods()) {
             if (m.getParameterTypes().length == 0

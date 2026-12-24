@@ -38,7 +38,10 @@ public class AdAndUpdateHook {
     private static final Set<String> HIDDEN_LOGGED =
             Collections.synchronizedSet(new HashSet<>());
 
+    private final int versionCode;
+
     public AdAndUpdateHook(Context context, final int versionCode) {
+        this.versionCode = versionCode;
         if (versionCode < 138) {
             okHttpClientClassString = "okhttp3.x";
             newCallMethodString = "a";
@@ -54,22 +57,20 @@ public class AdAndUpdateHook {
      * Resolved Field per (class, name). This hook runs once per HTTP request and the original
      * code called getDeclaredField() + setAccessible() on every single one of them.
      */
-    private static final java.util.concurrent.ConcurrentHashMap<String, Field> URL_FIELDS =
-            new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile Field requestUrl, encodedUrl;
 
     private static Field urlField(Class<?> clazz, String name) {
-        String key = clazz.getName() + '#' + name;
-        Field cached = URL_FIELDS.get(key);
-        if (cached != null)
-            return cached;
-        try {
-            Field field = clazz.getDeclaredField(name);
-            field.setAccessible(true);
-            Field previous = URL_FIELDS.putIfAbsent(key, field);
-            return previous != null ? previous : field;
-        } catch (Throwable t) {
-            return null;
-        }
+        Field field = requestUrl;
+        if (field == null || !field.getDeclaringClass().isAssignableFrom(clazz) || !field.getName().equals(name))
+            requestUrl = field = com.raincat.dolby_beta.port.PortKit.cachedField(clazz, name);
+        return field;
+    }
+
+    private static Field urlObjField(Class<?> clazz, String name) {
+        Field field = encodedUrl;
+        if (field == null || !field.getDeclaringClass().isAssignableFrom(clazz) || !field.getName().equals(name))
+            encodedUrl = field = com.raincat.dolby_beta.port.PortKit.cachedField(clazz, name);
+        return field;
     }
 
     /** Upgrade endpoint: governed by the update-dialog switch, not the ad switches. */
@@ -116,8 +117,10 @@ public class AdAndUpdateHook {
                 // URL blocking is the shared fallback for every ad switch plus the update
                 // switch, so it must follow those switches instead of the retired ad_remove_key.
                 SettingHelper settings = SettingHelper.getInstance();
-                final boolean updateEnabled = settings.isUiEnabled(SettingHelper.ui_update_dialog_key);
+                if (!settings.isMasterEnabled())
+                    return;
                 final boolean anyAdEnabled = settings.isAnyAdEnabled();
+                final boolean updateEnabled = settings.getSetting(SettingHelper.ui_update_dialog_key);
                 if (!updateEnabled && !anyAdEnabled)
                     return;
                 if (param.args == null || param.args.length != 1
@@ -136,7 +139,8 @@ public class AdAndUpdateHook {
                         : anyAdEnabled && isAdUrl(url);
                 if (!block)
                     return;
-                XposedCompat.logDebug("AdHook blocked url: " + urlObj);
+                com.raincat.dolby_beta.helper.DiagnosticsRegistry.noteAdBlocked();
+                if (XposedCompat.isDebug()) XposedCompat.logDebug("AdHook blocked url: " + urlObj);
                 // OkHttp 4 routes requests using HttpUrl's parsed scheme/host/port rather than its
                 // cached `url` string field, so rebuild the Request with a fast-failing loopback URL.
                 try {
@@ -151,7 +155,7 @@ public class AdAndUpdateHook {
                     }
                 } catch (Throwable ignored) {
                 }
-                Field target = urlField(urlObj.getClass(), urlFieldString);
+                Field target = urlObjField(urlObj.getClass(), urlFieldString);
                 if (target != null) {
                     target.set(urlObj, "https://999.0.0.1/");
                 }
@@ -167,7 +171,7 @@ public class AdAndUpdateHook {
             else
                 XposedCompat.logError("AdHook ad card not found: " + name);
         }
-        if (targets.size() != AD_CARD_VIEW_HOLDERS.length) {
+        if (targets.size() != AD_CARD_VIEW_HOLDERS.length && versionCode < 9000000) {
             for (String name : DexKitHelper.findAdCardViewHolderCandidates(context))
                 if (!targets.contains(name))
                     targets.add(name);

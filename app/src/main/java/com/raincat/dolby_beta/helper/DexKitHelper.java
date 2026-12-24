@@ -34,6 +34,7 @@ public class DexKitHelper {
             }
             long started = System.currentTimeMillis();
             bridge = DexKitBridge.create(context.getPackageResourcePath());
+            if (bridge != null) DiagnosticsRegistry.markDexKitLoaded();
             XposedCompat.logInfo("DexKit bridge created in "
                     + (System.currentTimeMillis() - started) + "ms");
         }

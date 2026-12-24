@@ -236,6 +236,7 @@ public class ScriptHelper {
         stopScript();
         final String host = SettingHelper.getInstance().getHttpProxy();
         final int port = SettingHelper.getInstance().getProxyPort();
+        DiagnosticsRegistry.setProxyState("连接中", host + ":" + port, -1L);
         XposedCompat.logInfo("UNM external proxy checking: host="
                 + SettingHelper.getInstance().getHttpProxy()
                 + " port=" + port
@@ -243,11 +244,13 @@ public class ScriptHelper {
         new Thread(() -> {
             if (isProxyReachable(host, port)) {
                 ExtraHelper.setExtraDate(ExtraHelper.SCRIPT_STATUS, "1");
+                DiagnosticsRegistry.setProxyState("运行中(远端)", host + ":" + port, -1L);
                 XposedCompat.logInfo("UNM external proxy ready: " + host + ":" + port);
                 clearHostSongUrlInfoCache(neteaseContext);
                 Tools.showToastOnLooper(context, "服务器代理运行成功");
             } else {
                 ExtraHelper.setExtraDate(ExtraHelper.SCRIPT_STATUS, "0");
+                DiagnosticsRegistry.setProxyState("启动失败", host + ":" + port, -1L);
                 XposedCompat.logError("UNM external proxy unavailable: " + host + ":" + port);
                 Tools.showToastOnLooper(context, "服务器代理不可用，请检查地址和端口");
             }
@@ -309,19 +312,38 @@ public class ScriptHelper {
                 + " port=" + port
                 + " sources=" + sanitizeSources(settings.getProxyOriginal()));
 
+        DiagnosticsRegistry.setProxyState("启动中", "127.0.0.1:" + port, -1L);
+
         String enableLocalVip = settings.isEnable(SettingHelper.black_key) ? "svip" : "";
         boolean blockAds = settings.isAnyAdEnabled();
         boolean disableUpgrade = settings.isUiEnabled(SettingHelper.ui_update_dialog_key);
+        boolean followOrder = settings.isUnmFollowSourceOrder();
+        boolean selectMaxBr = settings.isUnmSelectMaxBr();
+        boolean searchAlbum = settings.isUnmSearchAlbum();
+        boolean enableFlac = settings.isProxyFlacEnabled();
+        String minBr = sanitizeShellValue(settings.getUnmMinBr());
+        if (TextUtils.isEmpty(minBr)) minBr = SettingHelper.unm_min_br_default;
+        if (!settings.getSetting(SettingHelper.unm_min_br_key)) {
+            minBr = settings.isProxyPriorityEnabled() ? "320000" : "96000";
+        }
 
         String script = String.format(
-                "export ENABLE_FLAC=%s&&export MIN_BR=%s&&export QQ_COOKIE=\"%s\"&&export MIGU_COOKIE=\"%s\""
+                "export ENABLE_FLAC=%s&&export MIN_BR=%s"
+                        + "&&export FOLLOW_SOURCE_ORDER=%s&&export SELECT_MAX_BR=%s&&export SEARCH_ALBUM=%s"
+                        + "&&export QQ_COOKIE=\"%s\"&&export MIGU_COOKIE=\"%s\""
+                        + "&&export JOOX_COOKIE=\"%s\"&&export YOUTUBE_KEY=\"%s\""
                         + "&&export ENABLE_LOCAL_VIP=\"%s\"&&export BLOCK_ADS=%s&&export DISABLE_UPGRADE_CHECK=%s"
                         + "&&export SIGN_CERT=\"%s/server.crt\"&&export SIGN_KEY=\"%s/server.key\""
                         + "&&libnode.so app.js -a 127.0.0.1 -e - -o %s -p %s",
-                settings.getSetting(SettingHelper.proxy_flac_key),
-                settings.getSetting(SettingHelper.proxy_priority_key) ? "256000" : "96000",
+                enableFlac,
+                minBr,
+                followOrder,
+                selectMaxBr,
+                searchAlbum,
                 sanitizeCookie(settings.getQqCookie()),
                 sanitizeCookie(settings.getMiguCookie()),
+                sanitizeCookie(settings.getJooxCookie()),
+                sanitizeShellValue(settings.getYoutubeKey()),
                 enableLocalVip,
                 blockAds,
                 disableUpgrade,
@@ -339,10 +361,11 @@ public class ScriptHelper {
                 "cd " + scriptPath,
                 nodeLibPath + "&&" + script
         };
-            Command start = new Command(0, START_PROXY) {
+        Command start = new Command(0, START_PROXY) {
             @Override
             public void commandOutput(int id, String line) {
-                XposedCompat.logDebug("UNM: " + line);
+                if (XposedCompat.isDebug())
+                    XposedCompat.logDebug("UNM: " + line);
                 if ((!line.contains("mERROR") && line.contains("Error:")) || line.contains("Port ") || line.contains("Please ")) {
 
                     if (line.contains("ENOTFOUND") || line.contains("AggregateError")
@@ -361,10 +384,12 @@ public class ScriptHelper {
                     if (neteaseContext != null && ExtraHelper.getExtraDate(ExtraHelper.SCRIPT_STATUS).equals("0"))
                         Tools.showToastOnLooper(neteaseContext, "UnblockNeteaseMusic运行成功");
                     ExtraHelper.setExtraDate(ExtraHelper.SCRIPT_STATUS, "1");
+                    DiagnosticsRegistry.setProxyState("运行中", "127.0.0.1:" + port, queryNodePid());
                     clearHostSongUrlInfoCache(neteaseContext);
                 } else if (line.equals("RESTART")) {
                     XposedCompat.logInfo("UNM script restart detected");
                     ExtraHelper.setExtraDate(ExtraHelper.SCRIPT_STATUS, "0");
+                    DiagnosticsRegistry.setProxyState("重启中", "127.0.0.1:" + port, -1L);
                 }
             }
         };
@@ -374,13 +399,29 @@ public class ScriptHelper {
         watchProxyReady(neteaseContext, port);
     }
 
+    private static long queryNodePid() {
+        try {
+            java.io.BufferedReader br = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(Runtime.getRuntime().exec("pidof libnode.so").getInputStream()));
+            String line = br.readLine();
+            br.close();
+            if (line != null && !line.trim().isEmpty())
+                return Long.parseLong(line.trim().split("\\s+")[0]);
+        } catch (Throwable ignored) {
+        }
+        return -1L;
+    }
+
     private static void watchProxyReady(final Context context, final int port) {
         if (!proxyReadyMonitorStarted.compareAndSet(false, true))
             return;
         new Thread(() -> {
+            boolean ready = false;
             for (int i = 0; i < 30; i++) {
                 if (isProxyReachable("127.0.0.1", port)) {
+                    ready = true;
                     ExtraHelper.setExtraDate(ExtraHelper.SCRIPT_STATUS, "1");
+                    DiagnosticsRegistry.setProxyState("运行中", "127.0.0.1:" + port, queryNodePid());
                     XposedCompat.logInfo("UNM proxy ready by port probe: 127.0.0.1:" + port);
                     clearHostSongUrlInfoCache(context);
                     break;
@@ -392,14 +433,17 @@ public class ScriptHelper {
                     break;
                 }
             }
-            if ("0".equals(ExtraHelper.getExtraDate(ExtraHelper.SCRIPT_STATUS)))
+            if (!ready) {
+                DiagnosticsRegistry.setProxyState("启动失败", "127.0.0.1:" + port, -1L);
                 XposedCompat.logError("UNM proxy not ready after 15s: 127.0.0.1:" + port);
+            }
             proxyReadyMonitorStarted.set(false);
         }, "UNM-proxy-ready").start();
     }
 
     public static void stopScript() {
         Tools.shell(new Command(0, STOP_PROXY));
+        DiagnosticsRegistry.setProxyState("已停止", "127.0.0.1:" + SettingHelper.getInstance().getProxyPort(), -1L);
     }
 
     public static void clearHostSongUrlInfoCache(Context context) {

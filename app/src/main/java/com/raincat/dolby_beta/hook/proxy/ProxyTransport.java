@@ -3,6 +3,7 @@ package com.raincat.dolby_beta.hook.proxy;
 import android.content.Context;
 
 import com.raincat.dolby_beta.helper.DexKitHelper;
+import com.raincat.dolby_beta.helper.DiagnosticsRegistry;
 import com.raincat.dolby_beta.helper.ExtraHelper;
 import com.raincat.dolby_beta.helper.ScriptHelper;
 import com.raincat.dolby_beta.helper.SettingHelper;
@@ -82,6 +83,7 @@ public final class ProxyTransport {
 
     public static void resetXeapiSessionSync() {
         xeapiSessionSynced = false;
+        DiagnosticsRegistry.noteXeapiSync(false);
         syncedXeapiSsid = null;
         lastXeapiSyncEndpoint = null;
         lastXeapiSyncAttemptMs.set(0L);
@@ -112,7 +114,7 @@ public final class ProxyTransport {
             XposedCompat.hookMethod(method, new MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
-                    if (!SettingHelper.getInstance().isEnable(SettingHelper.proxy_master_key))
+                    if (!SettingHelper.getInstance().isProxyMasterEnabled())
                         return;
                     Object result = param.getResult();
                     List<String> updated = new ArrayList<>();
@@ -162,7 +164,7 @@ public final class ProxyTransport {
             XposedCompat.hookMethod(method, new MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
-                    if (!SettingHelper.getInstance().isEnable(SettingHelper.proxy_master_key))
+                    if (!SettingHelper.getInstance().isProxyMasterEnabled())
                         return;
                     Object urlObj = param.args[0];
                     Object headersObj = param.args[1];
@@ -182,13 +184,15 @@ public final class ProxyTransport {
                             || (endpoint != null && endpoint.equals(lastXeapiSyncEndpoint));
                     if (passedThroughProxy) {
                         if (!ssid.equals(syncedXeapiSsid)) {
-                            XposedCompat.logInfo("ProxyHook xeapi session synced with UNM: ssid=" + ssid);
+                            DiagnosticsRegistry.noteXeapiSync(true);
+                            XposedCompat.logInfo("ProxyHook xeapi session synced with UNM");
                         }
                         syncedXeapiSsid = ssid;
                         xeapiSessionSynced = true;
                         lastXeapiSyncEndpoint = null;
                     } else if (syncedXeapiSsid == null || !syncedXeapiSsid.equals(ssid)) {
                         xeapiSessionSynced = false;
+                        DiagnosticsRegistry.noteXeapiSync(false);
                     }
                 }
             });
@@ -207,7 +211,7 @@ public final class ProxyTransport {
             protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
                 // This hook fires once per HTTP request in the whole app, so bail out on the
                 // cheapest possible check before touching the request URL at all.
-                if (!SettingHelper.getInstance().isEnable(SettingHelper.proxy_master_key))
+                if (!SettingHelper.getInstance().isProxyMasterEnabled())
                     return;
                 if (param.args.length != 3)
                     return;
@@ -365,7 +369,7 @@ public final class ProxyTransport {
     }
 
     static boolean isProxyActive() {
-        return SettingHelper.getInstance().isEnable(SettingHelper.proxy_master_key)
+        return SettingHelper.getInstance().isProxyMasterEnabled()
                 && "1".equals(ExtraHelper.getExtraDate(ExtraHelper.SCRIPT_STATUS));
     }
 

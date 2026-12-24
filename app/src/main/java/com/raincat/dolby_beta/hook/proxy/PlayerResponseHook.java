@@ -2,7 +2,10 @@ package com.raincat.dolby_beta.hook.proxy;
 
 import android.content.Context;
 
+import com.raincat.dolby_beta.helper.DiagnosticsRegistry;
 import com.raincat.dolby_beta.helper.DexKitHelper;
+import com.raincat.dolby_beta.helper.SettingHelper;
+import com.raincat.dolby_beta.utils.Tools;
 import com.raincat.dolby_beta.xposed.MethodHook;
 import com.raincat.dolby_beta.xposed.XposedCompat;
 
@@ -110,8 +113,11 @@ public final class PlayerResponseHook {
     }
 
     private JSONObject replacePlayerJson(Context context, Object apiRequest, JSONObject original) throws Exception {
+        // Cheap volatile check first: avoids scanning JSON arrays on every player poll when proxy is off.
+        if (!ProxyTransport.isProxyActive())
+            return null;
         JSONArray data = original.optJSONArray("data");
-        if (data == null || data.length() == 0 || !hasTrialData(data) || !ProxyTransport.isProxyActive())
+        if (data == null || data.length() == 0 || !hasTrialData(data))
             return null;
 
         Object originalRequest = XposedCompat.callMethod(apiRequest, "K");
@@ -147,12 +153,36 @@ public final class PlayerResponseHook {
             }
             JSONObject proxied = new JSONObject(text);
             JSONObject merged = mergePlayerData(original, proxied);
-            if (merged != null)
+            if (merged != null) {
+                recordUnlockedTrack(context, merged);
                 logPlayerReplaceOnce("ProxyHook full player data merged: " + playerSummary(merged));
+            }
             return merged;
         } finally {
             // Must be closed even on the error paths, otherwise the connection stays checked out.
             XposedCompat.callMethod(response, "close");
+        }
+    }
+
+    private static void recordUnlockedTrack(Context context, JSONObject merged) {
+        try {
+            JSONArray data = merged.optJSONArray("data");
+            if (data == null || data.length() == 0)
+                return;
+            JSONObject first = data.optJSONObject(0);
+            if (first == null)
+                return;
+            String id = first.optString("id", "?");
+            int br = first.optInt("br", 0);
+            String type = first.optString("type", "");
+            String detail = (br > 0 ? br / 1000 + "kbps" : "未知码率")
+                    + (type.isEmpty() ? "" : " / " + type)
+                    + " (UNM v0.30.0)";
+            DiagnosticsRegistry.noteTrackUnblocked(id, detail);
+            if (SettingHelper.getInstance().isUnmProxyToastEnabled() && context != null) {
+                Tools.showToastOnLooper(context, "已解锁音源: " + id + " · " + detail);
+            }
+        } catch (Throwable ignored) {
         }
     }
 

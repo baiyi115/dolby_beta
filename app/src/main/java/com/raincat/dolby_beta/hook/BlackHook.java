@@ -5,6 +5,7 @@ import com.raincat.dolby_beta.xposed.MethodReplacement;
 import static com.raincat.dolby_beta.xposed.XposedCompat.*;
 
 import android.content.Context;
+import android.text.TextUtils;
 
 import com.raincat.dolby_beta.helper.ExtraHelper;
 
@@ -37,50 +38,76 @@ public class BlackHook {
             findAndHookMethod(findClass("com.netease.cloudmusic.theme.core.ThemeInfo", context.getClassLoader()),
                     "s", MethodReplacement.returnConstant(false));
         } else {
-            findAndHookMethod(findClass("com.netease.cloudmusic.meta.virtual.UserPrivilege", context.getClassLoader()),
-                    "fromJson", JSONObject.class, new MethodHook() {
+            Class<?> privilegeClass = findClass("com.netease.cloudmusic.meta.virtual.UserPrivilege", context.getClassLoader());
+            if (privilegeClass != null) {
+                findAndHookMethod(privilegeClass, "fromJson", JSONObject.class, new MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
+                        super.beforeHookedMethod(param);
+                        try {
+                            JSONObject object = (JSONObject) param.args[0];
+                            if (object == null || object.optInt("code") != 200 || object.isNull("data"))
+                                return;
+                            JSONObject data = object.getJSONObject("data");
+                            if (data.isNull("userId"))
+                                return;
+                            long userId = data.optLong("userId");
+                            if (userId != currentTargetUserId())
+                                return;
+
+                            patchFullSvipJson(data);
+                            param.args[0] = object;
+                            if (loggedUserId.add(userId))
+                                logInfo("BlackHook: local SVIP (redplus+deluxe+voiceBook+album) patched, userId=" + userId);
+                        } catch (Throwable t) {
+                            if (XposedCompat.isDebug()) log(t);
+                        }
+                    }
+                });
+
+                // 个人主页列表接口：仅读取 redplus.rights / associator.rights / musicPackage.rights
+                findAndHookMethod(privilegeClass, "fromJsonForProfileList", JSONObject.class, long.class, new MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
+                        super.beforeHookedMethod(param);
+                        try {
+                            JSONObject data = (JSONObject) param.args[0];
+                            if (data == null)
+                                return;
+                            long targetId = (Long) param.args[1];
+                            if (targetId != 0L && targetId != currentTargetUserId())
+                                return;
+                            patchFullSvipJson(data);
+                            param.args[0] = data;
+                        } catch (Throwable t) {
+                            if (XposedCompat.isDebug()) log(t);
+                        }
+                    }
+                });
+
+                // 兜底：直接短路 UserPrivilege 的各类 SVIP 判定方法（仅当前登录用户）
+                for (String boolName : new String[]{
+                        "isRedPlus", "isAnnualVip", "isAlbumVip", "isLuxuryMusicPackage",
+                        "isVoiceBookVip", "isBlackVip", "isWhateverVip", "isWhateverMusicPackage",
+                        "isSignSVip", "isSignBlackVip", "isSignMusicPackage",
+                        "isSignBlackVipOrMusicPackage", "isSignIapSvip", "isSignIapBlackVip",
+                        "hasRedPlusRight", "hasBlackVipRight", "hasMusicPackageRight"
+                }) {
+                    findAndHookMethod(privilegeClass, boolName, new MethodHook() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
                             super.beforeHookedMethod(param);
                             try {
-                                JSONObject object = (JSONObject) param.args[0];
-                                if (object == null || object.optInt("code") != 200 || object.isNull("data"))
-                                    return;
-                                JSONObject data = object.getJSONObject("data");
-                                if (data.isNull("userId"))
-                                    return;
-                                long userId = data.optLong("userId");
-                                if (userId != Long.parseLong(ExtraHelper.getExtraDate(ExtraHelper.USER_ID)))
-                                    return;
-
-                                long expireTime = System.currentTimeMillis() + 31536000000L;
-                                JSONObject associator = data.optJSONObject("associator");
-                                if (associator == null) {
-                                    associator = new JSONObject();
-                                    data.put("associator", associator);
+                                Object uid = XposedCompat.callMethod(param.thisObject, "getUserId");
+                                if (uid instanceof Long && (Long) uid == currentTargetUserId()) {
+                                    param.setResult(true);
                                 }
-                                associator.put("expireTime", expireTime);
-                                associator.put("vipCode", 100);
-                                associator.put("vipLevel", 9);
-
-                                JSONObject musicPackage = data.optJSONObject("musicPackage");
-                                if (musicPackage == null) {
-                                    musicPackage = new JSONObject();
-                                    data.put("musicPackage", musicPackage);
-                                }
-                                musicPackage.put("expireTime", expireTime);
-                                musicPackage.put("vipCode", 220);
-
-                                data.put("redVipAnnualCount", 1);
-                                data.put("redVipLevel", 9);
-                                param.args[0] = object;
-                                if (loggedUserId.add(userId))
-                                    logInfo("BlackHook: local privilege patched, userId=" + userId);
-                            } catch (Throwable t) {
-                                log(t);
+                            } catch (Throwable ignored) {
                             }
                         }
                     });
+                }
+            }
 
             findAndHookMethod(findClass("com.netease.cloudmusic.theme.core.ThemeInfo", context.getClassLoader()),
                     "getPoints", MethodReplacement.returnConstant(0));
@@ -185,13 +212,101 @@ public class BlackHook {
         };
     }
 
+    private static volatile long cachedTargetUserId = Long.MIN_VALUE;
+    private static volatile long cachedTargetUserIdAt = 0L;
+
+    /** Cached current login userId (1s TTL) to avoid parsing ExtraHelper on every response. */
+    private static long currentTargetUserId() {
+        long now = System.currentTimeMillis();
+        if (cachedTargetUserId != Long.MIN_VALUE && now - cachedTargetUserIdAt < 1000L)
+            return cachedTargetUserId;
+        long id = -1L;
+        try {
+            String raw = ExtraHelper.getExtraDate(ExtraHelper.USER_ID);
+            if (!TextUtils.isEmpty(raw)) {
+                id = Long.parseLong(raw);
+            }
+        } catch (Throwable ignored) {
+        }
+        cachedTargetUserId = id;
+        cachedTargetUserIdAt = now;
+        return id;
+    }
+
+    /**
+     * Injects full local SVIP payload into UserPrivilege JSON:
+     * - associator (Black VIP, vipCode=100, vipLevel=7, isSign=true)
+     * - redplus (SVIP, vipCode=300, vipLevel=7, rights=true)
+     * - musicPackage (DeluxeMusicPackage, vipCode=230)
+     * - voiceBookVip (vipCode=1)
+     * - albumVip (AlbumVip, vipCode=400)
+     * - redVipAnnualCount=1, redVipLevel=7
+     */
+    private static void patchFullSvipJson(JSONObject data) throws Exception {
+        long expireTime = System.currentTimeMillis() + 31536000000L;
+
+        JSONObject associator = data.optJSONObject("associator");
+        if (associator == null) {
+            associator = new JSONObject();
+            data.put("associator", associator);
+        }
+        associator.put("expireTime", expireTime);
+        associator.put("vipCode", 100);
+        associator.put("vipLevel", 7);
+        associator.put("isSign", true);
+        associator.put("isSignIap", false);
+        associator.put("rights", true);
+
+        JSONObject redplus = data.optJSONObject("redplus");
+        if (redplus == null) {
+            redplus = new JSONObject();
+            data.put("redplus", redplus);
+        }
+        redplus.put("expireTime", expireTime);
+        redplus.put("vipCode", 300);
+        redplus.put("vipLevel", 7);
+        redplus.put("isSign", true);
+        redplus.put("isSignIap", false);
+        redplus.put("isSignDeduct", false);
+        redplus.put("isSignIapDeduct", false);
+        redplus.put("rights", true);
+
+        JSONObject musicPackage = data.optJSONObject("musicPackage");
+        if (musicPackage == null) {
+            musicPackage = new JSONObject();
+            data.put("musicPackage", musicPackage);
+        }
+        musicPackage.put("expireTime", expireTime);
+        musicPackage.put("vipCode", 230);
+        musicPackage.put("rights", true);
+
+        JSONObject voiceBookVip = data.optJSONObject("voiceBookVip");
+        if (voiceBookVip == null) {
+            voiceBookVip = new JSONObject();
+            data.put("voiceBookVip", voiceBookVip);
+        }
+        voiceBookVip.put("expireTime", expireTime);
+        voiceBookVip.put("vipCode", 1);
+
+        JSONObject albumVip = data.optJSONObject("albumVip");
+        if (albumVip == null) {
+            albumVip = new JSONObject();
+            data.put("albumVip", albumVip);
+        }
+        albumVip.put("expireTime", expireTime);
+        albumVip.put("vipCode", 400);
+
+        data.put("redVipAnnualCount", 1);
+        data.put("redVipLevel", 7);
+    }
+
     private static boolean isCurrentUser(Object object) {
         if (object == null)
             return false;
         try {
             Object userId = XposedCompat.callMethod(object, "getUserId");
             return userId instanceof Long
-                    && (long) userId == Long.parseLong(ExtraHelper.getExtraDate(ExtraHelper.USER_ID));
+                    && (long) userId == currentTargetUserId();
         } catch (Throwable ignored) {
             return false;
         }

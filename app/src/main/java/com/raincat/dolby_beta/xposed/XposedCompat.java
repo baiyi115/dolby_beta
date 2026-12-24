@@ -34,6 +34,11 @@ public class XposedCompat {
             new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.concurrent.ConcurrentHashMap<String, Field> FIELD_CACHE =
             new java.util.concurrent.ConcurrentHashMap<>();
+    // Allocation-free fast caches for hot reflection paths (zero-arg getters / field access).
+    private static final java.util.concurrent.ConcurrentHashMap<Class<?>, java.util.concurrent.ConcurrentHashMap<String, Method>> ZERO_ARG_METHOD_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<Class<?>, java.util.concurrent.ConcurrentHashMap<String, Field>> CLASS_FIELD_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     public static void init(XposedInterface instance) {
         xp = instance;
@@ -118,6 +123,20 @@ public class XposedCompat {
 
     public static void noteHookInstalled() {
         hookInstalled.incrementAndGet();
+    }
+
+    public static int getHookInstalledCount() {
+        return hookInstalled.get();
+    }
+
+    public static int getHookFailureCount() {
+        return hookFailures.size();
+    }
+
+    public static java.util.List<String> getHookFailuresSnapshot() {
+        synchronized (hookFailures) {
+            return new java.util.ArrayList<>(hookFailures);
+        }
     }
 
     public static void noteHookFailed(String what, Throwable t) {
@@ -209,7 +228,21 @@ public class XposedCompat {
 
     public static Object callMethod(Object obj, String methodName, Object... args) {
         try {
-            Method method = findMethodBestMatch(obj.getClass(), methodName, args);
+            Class<?> cls = obj.getClass();
+            if (args == null || args.length == 0) {
+                java.util.concurrent.ConcurrentHashMap<String, Method> fast = ZERO_ARG_METHOD_CACHE.get(cls);
+                if (fast == null) {
+                    fast = new java.util.concurrent.ConcurrentHashMap<>();
+                    ZERO_ARG_METHOD_CACHE.putIfAbsent(cls, fast);
+                }
+                Method method = fast.get(methodName);
+                if (method == null) {
+                    method = findMethodBestMatch(cls, methodName, new Object[0]);
+                    fast.putIfAbsent(methodName, method);
+                }
+                return method.invoke(obj);
+            }
+            Method method = findMethodBestMatch(cls, methodName, args);
             return method.invoke(obj, args);
         } catch (Throwable t) {
             log("callMethod " + methodName + " on " + obj.getClass().getName() + " failed: " + t);
@@ -230,13 +263,22 @@ public class XposedCompat {
     }
 
     private static Field findField(Class<?> clazz, String fieldName) {
-        String key = clazz.getName() + '#' + fieldName;
-        Field cached = FIELD_CACHE.get(key);
+        java.util.concurrent.ConcurrentHashMap<String, Field> fast = CLASS_FIELD_CACHE.get(clazz);
+        if (fast == null) {
+            fast = new java.util.concurrent.ConcurrentHashMap<>();
+            CLASS_FIELD_CACHE.putIfAbsent(clazz, fast);
+        }
+        Field cached = fast.get(fieldName);
         if (cached != null)
             return cached;
-        Field resolved = resolveField(clazz, fieldName);
-        Field previous = FIELD_CACHE.putIfAbsent(key, resolved);
-        return previous != null ? previous : resolved;
+        String key = clazz.getName() + '#' + fieldName;
+        Field resolved = FIELD_CACHE.get(key);
+        if (resolved == null) {
+            resolved = resolveField(clazz, fieldName);
+            FIELD_CACHE.putIfAbsent(key, resolved);
+        }
+        fast.putIfAbsent(fieldName, resolved);
+        return resolved;
     }
 
     private static Field resolveField(Class<?> clazz, String fieldName) {

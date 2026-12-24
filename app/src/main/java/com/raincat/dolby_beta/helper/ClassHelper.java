@@ -80,6 +80,7 @@ public class ClassHelper {
         try {
 
             File appInstallFile = new File(context.getPackageResourcePath());
+            DiagnosticsRegistry.markClassHelperScanned();
             Enumeration<? extends ZipEntry> zip = new ZipFile(appInstallFile).entries();
             while (zip.hasMoreElements()) {
                 ZipEntry dexInZip = zip.nextElement();

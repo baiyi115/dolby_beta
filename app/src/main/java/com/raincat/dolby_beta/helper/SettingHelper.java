@@ -4,7 +4,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.text.TextUtils;
 
-import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class SettingHelper {
     public static final String refresh_setting = "β_refresh_setting";
@@ -76,7 +78,7 @@ public class SettingHelper {
 
     public static final String beauty_tab_hide_key = "β_beauty_tab_hide_key";
     public static final String beauty_tab_hide_title = "精简Tab";
-    public static final String beauty_tab_hide_sub = "首页仅保留“我的”与“发现”，并默认显示“我的";
+    public static final String beauty_tab_hide_sub = "按保留清单显示，命中不足两项时保持原样";
 
     // AD filtering: its own sub-page, decoupled from black_key
 
@@ -209,10 +211,88 @@ public class SettingHelper {
     public static final String pv_clipboard_title = "剪贴板读取";
     public static final String pv_clipboard_sub = "拦截目标进程内的剪贴板读取";
 
-    private static SettingHelper instance;
+    // UNM v0.30.0 音源代理增强项
+    public static final String unm_follow_source_order_key = "β_unm_follow_source_order_key";
+    public static final String unm_follow_source_order_title = "严格按音源顺序匹配";
+    public static final String unm_follow_source_order_sub = "FOLLOW_SOURCE_ORDER=true，按设定顺序依次尝试，避免跳源导致音质/匹配波动";
+
+    public static final String unm_select_max_br_key = "β_unm_select_max_br_key";
+    public static final String unm_select_max_br_title = "自动选取最高码率";
+    public static final String unm_select_max_br_sub = "SELECT_MAX_BR=true，同一音源多结果时优先最高码率";
+
+    public static final String unm_search_album_key = "β_unm_search_album_key";
+    public static final String unm_search_album_title = "专辑补全搜索";
+    public static final String unm_search_album_sub = "SEARCH_ALBUM=true，对未匹配单曲启用专辑维度二次搜索";
+
+    public static final String unm_min_br_key = "β_unm_min_br_key";
+    public static final String unm_min_br_title = "最低码率下限";
+    public static final String unm_min_br_default = "128000";
+
+    public static final String joox_cookie_key = "β_joox_cookie_key";
+    public static final String joox_cookie_title = "JOOXCookie";
+    public static final String joox_cookie_default = "";
+
+    public static final String youtube_key_key = "β_youtube_key_key";
+    public static final String youtube_key_title = "YouTube Key";
+    public static final String youtube_key_default = "";
+
+    public static final String unm_proxy_toast_key = "β_unm_proxy_toast_key";
+    public static final String unm_proxy_toast_title = "解锁成功提示";
+    public static final String unm_proxy_toast_sub = "成功替换外部音源时弹出轻量 Toast";
+
+    public static final String unm_auto_restart_key = "β_unm_auto_restart_key";
+    public static final String unm_auto_restart_title = "代理守护与自动重启";
+    public static final String unm_auto_restart_sub = "检测本地 Node 代理端口可用性与进程存活，异常自动恢复";
+
+    // 9.5.81 深度界面净化与隐私增强
+    public static final String ui_bottom_tabs_keep_key = "β_ui_bottom_tabs_keep_key";
+    public static final String ui_bottom_tabs_keep_title = "底栏保留 Tab";
+    public static final String ui_bottom_tabs_keep_sub = "勾选需要保留的底部导航页，默认仅保留推荐(main)与我的(mine)";
+    public static final String ui_bottom_tabs_keep_default = "main,mine";
+
+    public static final String ui_sidebar_clean_key = "β_ui_sidebar_clean_key";
+    public static final String ui_sidebar_clean_title = "左侧抽屉菜单净化";
+    public static final String ui_sidebar_clean_sub = "移除商城、会员、直播、礼券等无关入口并自动修复圆角分组";
+    public static final String ui_sidebar_hide_preset_key = "β_ui_sidebar_hide_preset_key";
+    public static final String ui_sidebar_hide_preset_title = "侧边栏隐藏项";
+    public static final String ui_sidebar_hide_preset_default =
+            "UPGRADE,VIP,TICKET,BEAT,STORE,FREE,FREE_PLAY,COLOR_RING,THEME,CLOCK_PLAY,ALARM_CLOCK,"
+                    + "DYNAMIC_ITEM,DISCOUNT_COUPON,"
+                    + "SHARE_APP,CLOUD_SHELL_CENTER,CREATOR_CENTER";
+
+    public static final String ui_search_hotword_clean_key = "β_ui_search_hotword_clean_key";
+    public static final String ui_search_hotword_clean_title = "搜索框推广词屏蔽";
+    public static final String ui_search_hotword_clean_sub = "阻止搜索框轮播推广热词与运营占位词，恢复原生“搜索”提示";
+
+    public static final String ui_player_widget_clean_key = "β_ui_player_widget_clean_key";
+    public static final String ui_player_widget_clean_title = "播放页挂件精简";
+    public static final String ui_player_widget_clean_sub = "隐藏播放页广告按钮、直播挂件、呼吸灯、AI DJ 引导等杂项";
+
+    public static final String ui_player_menu_clean_key = "β_ui_player_menu_clean_key";
+    public static final String ui_player_menu_clean_title = "播放页二级菜单净化";
+    public static final String ui_player_menu_clean_sub = "精简播放页“更多”面板及歌曲操作弹窗中的打赏、彩铃、云贝等推广项";
+    public static final String ui_player_menu_filter_key = "β_ui_player_menu_filter_key";
+    public static final String ui_player_menu_filter_title = "二级菜单过滤分组";
+    public static final String ui_player_menu_filter_default = "REWARD,GIFT,RING,AIDJ,FUN,PROMO";
+
+    public static final String privacy_share_track_clean_key = "β_privacy_share_track_clean_key";
+    public static final String privacy_share_track_clean_title = "分享链接去跟踪";
+    public static final String privacy_share_track_clean_sub = "剥离分享链接中的 userid、uct2、dlt、fx-* 等跟踪参数";
+
+    private static volatile SettingHelper instance;
 
     private SharedPreferences sharedPreferences;
-    private HashMap<String, Boolean> settingMap;
+    private volatile ConcurrentHashMap<String, Boolean> settingMap;
+
+    // Lock-free volatile snapshot of hot-path flags so request-time hooks never touch the map.
+    private volatile boolean masterEnabled;
+    private volatile boolean blackEnabled;
+    private volatile boolean proxyMasterEnabled;
+    private volatile boolean proxyServerEnabled;
+    private volatile boolean proxyPriorityEnabled;
+    private volatile boolean proxyFlacEnabled;
+    private volatile boolean unmProxyToastEnabled;
+    private volatile boolean anyAdEnabled;
 
     public static SettingHelper getInstance() {
         return instance;
@@ -228,9 +308,9 @@ public class SettingHelper {
         }
     }
 
-    public void refreshSetting(Context context) {
+    public synchronized void refreshSetting(Context context) {
         sharedPreferences = context.getSharedPreferences("com.netease.cloudmusic.preferences", Context.MODE_MULTI_PROCESS);
-        settingMap = new HashMap<>();
+        ConcurrentHashMap<String, Boolean> settingMap = new ConcurrentHashMap<>();
 
         settingMap.put(master_key, sharedPreferences.getBoolean(master_key, true));
         settingMap.put(black_key, sharedPreferences.getBoolean(black_key, true));
@@ -273,6 +353,161 @@ public class SettingHelper {
         settingMap.put(pv_apm_key, sharedPreferences.getBoolean(pv_apm_key, false));
         settingMap.put(pv_stats_key, sharedPreferences.getBoolean(pv_stats_key, false));
         settingMap.put(pv_clipboard_key, sharedPreferences.getBoolean(pv_clipboard_key, false));
+
+        // UNM v0.30.0 与 9.5.81 深度净化：默认开启
+        settingMap.put(unm_follow_source_order_key, sharedPreferences.getBoolean(unm_follow_source_order_key, true));
+        settingMap.put(unm_select_max_br_key, sharedPreferences.getBoolean(unm_select_max_br_key, true));
+        settingMap.put(unm_search_album_key, sharedPreferences.getBoolean(unm_search_album_key, true));
+        settingMap.put(unm_proxy_toast_key, sharedPreferences.getBoolean(unm_proxy_toast_key, false));
+        settingMap.put(unm_auto_restart_key, sharedPreferences.getBoolean(unm_auto_restart_key, true));
+        settingMap.put(ui_sidebar_clean_key, sharedPreferences.getBoolean(ui_sidebar_clean_key, true));
+        settingMap.put(ui_search_hotword_clean_key, sharedPreferences.getBoolean(ui_search_hotword_clean_key,
+                Boolean.TRUE.equals(settingMap.get(ui_search_guide_key))));
+        settingMap.put(ui_player_widget_clean_key, sharedPreferences.getBoolean(ui_player_widget_clean_key, true));
+        settingMap.put(ui_player_menu_clean_key, sharedPreferences.getBoolean(ui_player_menu_clean_key, true));
+        settingMap.put(privacy_share_track_clean_key, sharedPreferences.getBoolean(privacy_share_track_clean_key, true));
+
+        this.settingMap = settingMap;
+        refreshHotFlags();
+    }
+
+    /** Recompute lock-free volatile flags used by per-request / per-frame hot paths. */
+    private void refreshHotFlags() {
+        boolean master = getSetting(master_key);
+        masterEnabled = master;
+        blackEnabled = master && getSetting(black_key);
+        proxyMasterEnabled = master && getSetting(proxy_master_key);
+        proxyServerEnabled = getSetting(proxy_server_key);
+        proxyPriorityEnabled = getSetting(proxy_priority_key);
+        proxyFlacEnabled = getSetting(proxy_flac_key);
+        unmProxyToastEnabled = getSetting(unm_proxy_toast_key);
+        anyAdEnabled = master && computeAnyAdEnabled();
+    }
+
+    private boolean computeAnyAdEnabled() {
+        for (String key : AD_KEYS) {
+            if (getSetting(key))
+                return true;
+        }
+        return false;
+    }
+
+    public boolean isMasterEnabled() {
+        return masterEnabled;
+    }
+
+    public boolean isBlackEnabled() {
+        return blackEnabled;
+    }
+
+    public boolean isProxyMasterEnabled() {
+        return proxyMasterEnabled;
+    }
+
+    public boolean isProxyServerEnabled() {
+        return proxyServerEnabled;
+    }
+
+    public boolean isProxyPriorityEnabled() {
+        return proxyPriorityEnabled;
+    }
+
+    public boolean isProxyFlacEnabled() {
+        return proxyFlacEnabled;
+    }
+
+    public boolean isUnmProxyToastEnabled() {
+        return unmProxyToastEnabled;
+    }
+
+    public boolean isUnmFollowSourceOrder() {
+        return getSetting(unm_follow_source_order_key);
+    }
+
+    public boolean isUnmSelectMaxBr() {
+        return getSetting(unm_select_max_br_key);
+    }
+
+    public boolean isUnmSearchAlbum() {
+        return getSetting(unm_search_album_key);
+    }
+
+    public boolean isUnmAutoRestart() {
+        return getSetting(unm_auto_restart_key);
+    }
+
+    public String getUnmMinBr() {
+        return getString(unm_min_br_key, unm_min_br_default);
+    }
+
+    public void setUnmMinBr(String value) {
+        putString(unm_min_br_key, TextUtils.isEmpty(value) ? unm_min_br_default : value);
+    }
+
+    public String getJooxCookie() {
+        return getString(joox_cookie_key, joox_cookie_default);
+    }
+
+    public void setJooxCookie(String cookie) {
+        putString(joox_cookie_key, cookie);
+    }
+
+    public String getYoutubeKey() {
+        return getString(youtube_key_key, youtube_key_default);
+    }
+
+    public void setYoutubeKey(String key) {
+        putString(youtube_key_key, key);
+    }
+
+    public String getBottomTabsKeep() {
+        return getString(ui_bottom_tabs_keep_key, ui_bottom_tabs_keep_default);
+    }
+
+    public void setBottomTabsKeep(String value) {
+        putString(ui_bottom_tabs_keep_key, TextUtils.isEmpty(value) ? ui_bottom_tabs_keep_default : value);
+    }
+
+    public String getSidebarHidePreset() {
+        return getString(ui_sidebar_hide_preset_key, ui_sidebar_hide_preset_default);
+    }
+
+    public void setSidebarHidePreset(String value) {
+        putString(ui_sidebar_hide_preset_key, value);
+    }
+
+    public String getPlayerMenuFilter() {
+        return getString(ui_player_menu_filter_key, ui_player_menu_filter_default);
+    }
+
+    public void setPlayerMenuFilter(String value) {
+        putString(ui_player_menu_filter_key, value);
+    }
+
+    public static Set<String> parseCsvSet(String csv) {
+        Set<String> out = new HashSet<>();
+        if (TextUtils.isEmpty(csv))
+            return out;
+        for (String part : csv.split(",")) {
+            String t = part.trim();
+            if (!t.isEmpty())
+                out.add(t);
+        }
+        return out;
+    }
+
+    public static String joinSet(Set<String> set) {
+        if (set == null || set.isEmpty())
+            return "";
+        StringBuilder sb = new StringBuilder();
+        for (String s : set) {
+            if (s == null || s.isEmpty())
+                continue;
+            if (sb.length() > 0)
+                sb.append(',');
+            sb.append(s);
+        }
+        return sb.toString();
     }
 
     /** 广告净化子项是否启用（受子页总开关与模块总开关共同约束）。 */
@@ -296,12 +531,7 @@ public class SettingHelper {
      * 之前旧通路只认 ad_remove_key，而该开关已从设置界面移除，导致子项关闭后仍然被拦截。
      */
     public boolean isAnyAdEnabled() {
-        if (!getSetting(master_key))
-            return false;
-        for (String key : AD_KEYS)
-            if (getSetting(key))
-                return true;
-        return false;
+        return anyAdEnabled;
     }
 
     public String getHomeBlocksFilter() {
@@ -339,16 +569,27 @@ public class SettingHelper {
                 value == null ? "" : value).apply();
     }
 
-    public void setSetting(String key, boolean value) {
-        settingMap.put(key, value);
-        sharedPreferences.edit().putBoolean(key, value).apply();
+    public synchronized void setSetting(String key, boolean value) {
+        if (ui_search_guide_key.equals(key) || ui_search_hotword_clean_key.equals(key)) {
+            settingMap.put(ui_search_guide_key, value);
+            settingMap.put(ui_search_hotword_clean_key, value);
+            sharedPreferences.edit().putBoolean(ui_search_guide_key, value)
+                    .putBoolean(ui_search_hotword_clean_key, value).apply();
+            return;
+        }
+        if (settingMap != null)
+            settingMap.put(key, value);
+        if (sharedPreferences != null)
+            sharedPreferences.edit().putBoolean(key, value).apply();
+        refreshHotFlags();
     }
 
     public boolean getSetting(String key) {
         // Unboxing here threw for any key that has no refreshSetting() row (the pure UI keys such as
         // proxy_cover_key are constants only), which is a crash waiting for the first caller to read
         // one while its checkbox is visible.
-        Boolean value = settingMap.get(key);
+        ConcurrentHashMap<String, Boolean> map = settingMap;
+        Boolean value = map != null ? map.get(key) : null;
         return value != null && value;
     }
 
