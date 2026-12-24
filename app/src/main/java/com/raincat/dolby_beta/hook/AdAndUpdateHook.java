@@ -136,11 +136,23 @@ public class AdAndUpdateHook {
                         : anyAdEnabled && isAdUrl(url);
                 if (!block)
                     return;
+                XposedCompat.logDebug("AdHook blocked url: " + urlObj);
+                // OkHttp 4 routes requests using HttpUrl's parsed scheme/host/port rather than its
+                // cached `url` string field, so rebuild the Request with a fast-failing loopback URL.
+                try {
+                    Object builder = XposedCompat.callMethod(request, "newBuilder");
+                    if (builder != null) {
+                        XposedCompat.callMethod(builder, "url", "http://127.0.0.1:1/");
+                        Object blockedRequest = XposedCompat.callMethod(builder, "build");
+                        if (blockedRequest != null) {
+                            param.args[0] = blockedRequest;
+                            return;
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
                 Field target = urlField(urlObj.getClass(), urlFieldString);
                 if (target != null) {
-                    // Trace what actually got blocked: the rule set is heuristic and this is the
-                    // only way to tell an ad hit from a false positive on a device build.
-                    XposedCompat.logDebug("AdHook blocked url: " + urlObj);
                     target.set(urlObj, "https://999.0.0.1/");
                 }
             }

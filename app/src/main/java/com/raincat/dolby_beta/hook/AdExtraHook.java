@@ -14,6 +14,14 @@ import java.util.List;
 
 public class AdExtraHook {
     public AdExtraHook(Context context) {
+        this(context, 0);
+    }
+
+    public AdExtraHook(Context context, int versionCode) {
+        // On 9.x builds ad blocking is handled directly by port.ads.AdHooks; running the legacy
+        // DexKit/ClassHelper.Ad scan here always misses and emits spurious ClassNotFound logs.
+        if (versionCode >= 9000000)
+            return;
         // Fallback path for ad objects; follow the ad sub-switches instead of the retired
         // ad_remove_key, otherwise it kept running after every sub-switch was turned off.
         if (SettingHelper.getInstance().isAnyAdEnabled()) {

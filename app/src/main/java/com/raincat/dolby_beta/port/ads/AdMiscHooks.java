@@ -5,6 +5,8 @@ import android.content.Context;
 
 import com.raincat.dolby_beta.port.PortKit;
 import com.raincat.dolby_beta.port.Profile9581;
+import com.raincat.dolby_beta.xposed.MethodHook;
+import com.raincat.dolby_beta.xposed.XposedCompat;
 
 import java.lang.reflect.Method;
 
@@ -107,6 +109,46 @@ public final class AdMiscHooks {
     public static void installCommentAd(Context context) {
         // Banner is shared with feed and installed once by AdHooks.installBanner().
         ClassLoader cl = context.getClassLoader();
+
+        // CommentListEntry holds ad entries via typed getters and section-entry additions
+        // (9.5.81 CommentListEntry has no boolean isAd/hasAd methods).
+        Class<?> entryCls = PortKit.findClass(Profile9581.COMMENT_LIST_ENTRY, cl);
+        if (entryCls != null) {
+            PortKit.installNull("commentad CommentListEntry#getAd",
+                    PortKit.findMethod(entryCls, "getAd"));
+            PortKit.installNull("commentad CommentListEntry#getCommentGeneralBanner",
+                    PortKit.findMethod(entryCls, "getCommentGeneralBanner"));
+            PortKit.installNull("commentad CommentListEntry#getVipRcmdList",
+                    PortKit.findMethod(entryCls, "getVipRcmdList"));
+
+            Method addSection = PortKit.findMethod(entryCls, "addSectionEntry", entryCls);
+            PortKit.install("commentad CommentListEntry#addSectionEntry", addSection, new MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args == null || param.args.length < 1 || param.args[0] == null)
+                        return;
+                    Object typeObj = XposedCompat.callMethod(param.args[0], "getType");
+                    if (!(typeObj instanceof Number))
+                        return;
+                    int type = ((Number) typeObj).intValue();
+                    if (isCommentAdEntryType(type)) {
+                        PortKit.hit("CommentListEntry.addSectionEntry(adType=" + type + ")");
+                        param.setResult(null);
+                    }
+                }
+            });
+        }
+
+        // SpecialComment exposes banner & VIP recommendation cards.
+        Class<?> specialCls = PortKit.findClass(Profile9581.SPECIAL_COMMENT, cl);
+        if (specialCls != null) {
+            PortKit.installNull("commentad SpecialComment#getGeneralBanner",
+                    PortKit.findMethod(specialCls, "getGeneralBanner"));
+            PortKit.installNull("commentad SpecialComment#getVipRcmdList",
+                    PortKit.findMethod(specialCls, "getVipRcmdList"));
+        }
+
+        // Keep boolean ad-flag fallback for Comment / future versions.
         for (String name : new String[]{Profile9581.SPECIAL_COMMENT, Profile9581.COMMENT,
                 Profile9581.COMMENT_LIST_ENTRY}) {
             Class<?> cls = PortKit.findClass(name, cl);
@@ -117,8 +159,6 @@ public final class AdMiscHooks {
                 if (m.getParameterTypes().length != 0 || m.getReturnType() != boolean.class) {
                     continue;
                 }
-                // Only ad-flag getters: isAd / isSpecialAd / hasAd. A bare "ad" substring
-                // also matched unrelated fields such as isInLotteryHeader.
                 String n = m.getName();
                 if (!n.startsWith("is") && !n.startsWith("has")) {
                     continue;
@@ -135,6 +175,27 @@ public final class AdMiscHooks {
         }
     }
 
+    /**
+     * CommentListEntry TYPE constants verified from 9.5.81 DEX:
+     * 6=AD, 10=BANNER_AD, 11=VIDEO_AD, 17=VIP_RCMD, 19=AD_POSITION_LIVING_TYPE,
+     * 21=TEXT_AD, 22=AD_MMULTI_PHOTO, 23=AD_TXT_IMAGE.
+     */
+    private static boolean isCommentAdEntryType(int type) {
+        switch (type) {
+            case 6:
+            case 10:
+            case 11:
+            case 17:
+            case 19:
+            case 21:
+            case 22:
+            case 23:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private static void hookBanner(Context context, String tag) {
         Class<?> banner = PortKit.findClass(Profile9581.FEED_BANNER, context.getClassLoader());
         if (banner == null) {
@@ -147,9 +208,9 @@ public final class AdMiscHooks {
     /**
      * playerad player ads and gift stickers.
      *
-     * PlayerAdJarDelegate.j(Ad, ViewGroup, ViewGroup) is the injection point; q(Ad) preloads.
-     * MusicGiftModel is a pure data class with no methods of its own, so the gift row is gated
-     * through the delegate rather than the model.
+     * PlayerAdJarDelegateImpl.j(Ad, ViewGroup, ViewGroup) is the injection point; q(Ad) preloads;
+     * m(PlayerMusicAdGift) shows the music-gift ad sticker (previously looked up MusicGiftModel
+     * which never matched on 9.5.81).
      */
     public static void installPlayerAd(Context context) {
         ClassLoader cl = context.getClassLoader();
@@ -158,20 +219,23 @@ public final class AdMiscHooks {
             return;
         }
         Class<?> ad = PortKit.findClass(Profile9581.AD_META, cl);
-        if (ad == null) {
-            return;
+        if (ad != null) {
+            Method j = PortKit.findMethod(delegate, "j", ad,
+                    android.view.ViewGroup.class, android.view.ViewGroup.class);
+            PortKit.install("playerad PlayerAdJarDelegate#j", j,
+                    PortKit.skipVoid("PlayerAdJarDelegate.j"));
+
+            Method q = PortKit.findMethod(delegate, "q", ad);
+            PortKit.install("playerad PlayerAdJarDelegate#q", q,
+                    PortKit.skipVoid("PlayerAdJarDelegate.q"));
         }
-        Method j = PortKit.findMethod(delegate, "j", ad,
-                android.view.ViewGroup.class, android.view.ViewGroup.class);
-        PortKit.install("playerad PlayerAdJarDelegate#j", j,
-                PortKit.skipVoid("PlayerAdJarDelegate.j"));
 
-        Method q = PortKit.findMethod(delegate, "q", ad);
-        PortKit.install("playerad PlayerAdJarDelegate#q", q,
-                PortKit.skipVoid("PlayerAdJarDelegate.q"));
-
-        Method m = PortKit.findMethod(delegate, "m",
-                PortKit.findClass(Profile9581.MUSIC_GIFT, cl));
+        Class<?> playerGift = PortKit.findClass(Profile9581.PLAYER_MUSIC_AD_GIFT, cl);
+        Method m = playerGift == null ? null : PortKit.findMethod(delegate, "m", playerGift);
+        if (m == null) {
+            Class<?> legacyGift = PortKit.findClass(Profile9581.MUSIC_GIFT, cl);
+            m = legacyGift == null ? null : PortKit.findMethod(delegate, "m", legacyGift);
+        }
         PortKit.install("playerad PlayerAdJarDelegate#m(gift)", m,
                 PortKit.skipVoid("PlayerAdJarDelegate.m"));
     }
@@ -181,6 +245,8 @@ public final class AdMiscHooks {
      *
      * AdAudioClipManager exposes no View getter; e(String, String) starts the clip, a(Message)
      * drives the state machine, and isPlaying() is the gate the player reads.
+     * Podcast ads are driven by PodcastVideoAdHelperImpl#D / v and AdPodcastPlayerPageHelper#h / e / d
+     * plus the inner callback AdPodcastPlayerPageHelper$b#showVerticalAdMode.
      */
     public static void installAudioClip(Context context) {
         ClassLoader cl = context.getClassLoader();
@@ -198,16 +264,43 @@ public final class AdMiscHooks {
                     PortKit.skipVoid("AdAudioClipManager.a"));
         }
 
-        // Both podcast helpers drive ads through void entry points, not boolean getters.
-        // Hook showVerticalAdMode() which is the shared display gate on 9.5.81.
-        for (String name : new String[]{Profile9581.PODCAST_VIDEO_AD, Profile9581.PODCAST_AD_HELPER}) {
-            Class<?> cls = PortKit.findClass(name, cl);
-            if (cls == null) {
-                continue;
+        Class<?> ad = PortKit.findClass(Profile9581.AD_META, cl);
+        Class<?> podcastVideo = PortKit.findClass(Profile9581.PODCAST_VIDEO_AD, cl);
+        if (podcastVideo != null) {
+            if (ad != null) {
+                Method show = PortKit.findMethod(podcastVideo, "D",
+                        long.class, long.class, ad, android.view.ViewGroup.class);
+                PortKit.install("audioclip PodcastVideoAdHelperImpl#D", show,
+                        PortKit.skipVoid("PodcastVideoAdHelperImpl.D"));
             }
-            Method show = PortKit.findMethod(cls, "showVerticalAdMode");
-            PortKit.install("audioclip " + simple(name) + "#showVerticalAdMode", show,
-                    PortKit.skipVoid(simple(name) + ".showVerticalAdMode"));
+            Method isShowing = PortKit.findMethod(podcastVideo, "v");
+            PortKit.installBool("audioclip PodcastVideoAdHelperImpl#v", isShowing, false);
+        }
+
+        Class<?> podcastPage = PortKit.findClass(Profile9581.PODCAST_AD_HELPER, cl);
+        if (podcastPage != null) {
+            if (ad != null) {
+                Method setAd = PortKit.findMethod(podcastPage, "h", ad);
+                PortKit.install("audioclip AdPodcastPlayerPageHelper#h", setAd,
+                        PortKit.skipVoid("AdPodcastPlayerPageHelper.h"));
+            }
+            for (Method m : podcastPage.getDeclaredMethods()) {
+                if ("e".equals(m.getName()) && m.getParameterTypes().length == 2
+                        && m.getReturnType() == void.class) {
+                    PortKit.install("audioclip AdPodcastPlayerPageHelper#e", m,
+                            PortKit.skipVoid("AdPodcastPlayerPageHelper.e"));
+                    break;
+                }
+            }
+            Method hasAd = PortKit.findMethod(podcastPage, "d");
+            PortKit.installBool("audioclip AdPodcastPlayerPageHelper#d", hasAd, false);
+        }
+
+        Class<?> podcastCallback = PortKit.findClass(Profile9581.PODCAST_AD_CALLBACK, cl);
+        if (podcastCallback != null) {
+            Method showVertical = PortKit.findMethod(podcastCallback, "showVerticalAdMode");
+            PortKit.install("audioclip AdPodcastPlayerPageHelper$b#showVerticalAdMode", showVertical,
+                    PortKit.skipVoid("AdPodcastPlayerPageHelper$b.showVerticalAdMode"));
         }
     }
 

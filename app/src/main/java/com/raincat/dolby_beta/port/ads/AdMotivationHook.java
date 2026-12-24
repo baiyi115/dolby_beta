@@ -5,6 +5,7 @@ import android.content.Context;
 import com.raincat.dolby_beta.port.PortKit;
 import com.raincat.dolby_beta.port.Profile9581;
 import com.raincat.dolby_beta.xposed.MethodHook;
+import com.raincat.dolby_beta.xposed.XposedCompat;
 
 import java.lang.reflect.Method;
 
@@ -45,29 +46,59 @@ public final class AdMotivationHook {
             hideAdGreeting(greeting);
         }
 
-        // Reward-ad dialogs: entrance guide, early gain, endcard success.
-        String[] dialogs = {
-                Profile9581.MOTIVATION_FREE_LISTEN_GUIDE,
-                Profile9581.MOTIVATION_EARLY_GAIN,
-                Profile9581.MOTIVATION_ENDCARD,
-                Profile9581.MOTIVATION_CLICK_STAY_FAIL,
-        };
-        for (String name : dialogs) {
-            Class<?> cls = PortKit.findClass(name, cl);
-            if (cls == null) {
+        // Reward-ad dialogs: in 9.5.81 all four are opened via Kotlin Companion ($a) entry methods
+        // (none declare a zero-arg show* method on the dialog class itself).
+        hookFreeListenGuideCompanion(cl);
+        hookCompanionShow(cl, Profile9581.MOTIVATION_EARLY_GAIN_COMPANION, "b", 2);
+        hookCompanionShow(cl, Profile9581.MOTIVATION_ENDCARD_COMPANION, "a", 2);
+        hookCompanionShow(cl, Profile9581.MOTIVATION_CLICK_STAY_FAIL_COMPANION, "a", 5);
+    }
+
+    /**
+     * AdFreeListenEntranceGuideDialog$a#a(FragmentManager, Function0):
+     * invoke the dismiss/continue callback if supplied before skipping the dialog so callers
+     * waiting on it do not stall.
+     */
+    private static void hookFreeListenGuideCompanion(ClassLoader cl) {
+        Class<?> companion = PortKit.findClass(Profile9581.MOTIVATION_FREE_LISTEN_GUIDE_COMPANION, cl);
+        if (companion == null)
+            return;
+        for (Method m : companion.getDeclaredMethods()) {
+            if (!"a".equals(m.getName()) || m.getParameterTypes().length != 2
+                    || m.getReturnType() != void.class) {
                 continue;
             }
-            for (Method m : cls.getDeclaredMethods()) {
-                if (m.getParameterTypes().length != 0 || m.getReturnType() != void.class) {
-                    continue;
+            PortKit.install("admotive AdFreeListenEntranceGuideDialog$a#a", m, new MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    PortKit.hit("AdFreeListenEntranceGuideDialog$a.a");
+                    if (param.args != null && param.args.length >= 2 && param.args[1] != null) {
+                        try {
+                            XposedCompat.callMethod(param.args[1], "invoke");
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                    param.setResult(null);
                 }
-                String n = m.getName();
-                if (!n.equals("show") && !n.startsWith("show")) {
-                    continue;
-                }
-                PortKit.install("admotive " + simple(name) + "#" + n, m,
-                        PortKit.skipVoid(simple(name) + "." + n));
+            });
+            return;
+        }
+    }
+
+    private static void hookCompanionShow(ClassLoader cl, String className,
+                                          String methodName, int paramCount) {
+        Class<?> companion = PortKit.findClass(className, cl);
+        if (companion == null)
+            return;
+        for (Method m : companion.getDeclaredMethods()) {
+            if (!methodName.equals(m.getName()) || m.getParameterTypes().length != paramCount
+                    || m.getReturnType() != void.class) {
+                continue;
             }
+            String tag = simple(className) + "." + methodName;
+            PortKit.install("admotive " + simple(className) + "#" + methodName, m,
+                    PortKit.skipVoid(tag));
+            return;
         }
     }
 

@@ -22,8 +22,10 @@ public class HideTabHook {
         if (!SettingHelper.getInstance().isEnable(SettingHelper.beauty_tab_hide_key) || versionCode < 138)
             return;
 
-        if (versionCode >= 9000000)
-            hookNavigationTabState(context);
+        if (versionCode >= 9000000) {
+            if (hookNavigationTabState(context))
+                return;
+        }
 
         List<Method> setTabItemMethods = ClassHelper.MainActivitySuperClass.getTabItemStringMethods(context);
         if (setTabItemMethods != null && setTabItemMethods.size() != 0) {
@@ -96,11 +98,11 @@ public class HideTabHook {
         }
     }
 
-    private static void hookNavigationTabState(Context context) {
+    private static boolean hookNavigationTabState(Context context) {
         Method updateMethod = findNavigationTabUpdateMethod(context);
         if (updateMethod == null) {
             XposedCompat.logError("HideTabHook: main navigation state method not found");
-            return;
+            return false;
         }
 
         XposedCompat.hookMethod(updateMethod, new MethodHook() {
@@ -152,6 +154,7 @@ public class HideTabHook {
             }
         });
         XposedCompat.logInfo("HideTabHook: navigation state hook installed, method=" + updateMethod);
+        return true;
     }
 
     private static Method findNavigationTabUpdateMethod(Context context) {

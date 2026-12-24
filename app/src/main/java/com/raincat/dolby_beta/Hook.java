@@ -263,7 +263,8 @@ public class Hook {
                                 || SettingHelper.getInstance().getSetting(SettingHelper.pv_log_tasks_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.pv_apm_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.pv_stats_key)
-                                || SettingHelper.getInstance().getSetting(SettingHelper.pv_clipboard_key)),
+                                || SettingHelper.getInstance().getSetting(SettingHelper.pv_clipboard_key)
+                                || SettingHelper.getInstance().getSetting(SettingHelper.pv_startup_blacklist_key)),
                         () -> PrivacyHooks.install(context)));
     }
 
@@ -272,10 +273,10 @@ public class Hook {
         return java.util.Arrays.asList(
                 new HookSpec("UserProfileHook", null, () -> new UserProfileHook(context)),
                 new HookSpec("EAPIHook", null, () -> new EAPIHook(context)),
-                new HookSpec("DownloadMD5Hook", null, () -> new DownloadMD5Hook(context)),
+                new HookSpec("DownloadMD5Hook", null, () -> new DownloadMD5Hook(context, versionCode)),
                 new HookSpec("HideTabHook", null, () -> new HideTabHook(context, versionCode)),
                 new HookSpec("CdnHook", null, () -> new CdnHook(context, versionCode)),
-                new HookSpec("AdExtraHook", null, () -> new AdExtraHook(context)));
+                new HookSpec("AdExtraHook", null, () -> new AdExtraHook(context, versionCode)));
     }
 
     private java.util.List<HookSpec> playSpecs(Context context, int versionCode) {

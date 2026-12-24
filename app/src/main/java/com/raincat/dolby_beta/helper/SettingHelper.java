@@ -195,7 +195,7 @@ public class SettingHelper {
 
     public static final String pv_startup_blacklist_key = "β_pv_startup_blacklist_key";
     public static final String pv_startup_blacklist_title = "启动任务黑名单";
-    public static final String pv_startup_blacklist_sub = "按 taskName 跳过非必要启动任务（暂未实装）";
+    public static final String pv_startup_blacklist_sub = "跳过广告/埋点/监控等非必要启动任务";
 
     public static final String pv_apm_key = "β_pv_apm_key";
     public static final String pv_apm_title = "APM 上报";

@@ -178,6 +178,26 @@ public final class PortKit {
         return install(label, m, constBool(label, value));
     }
 
+    /** Returns null for reference-typed getters (refuses primitives and void). */
+    public static boolean installNull(String label, Method m) {
+        if (m == null) {
+            return false;
+        }
+        Class<?> rt = m.getReturnType();
+        if (rt == void.class || rt.isPrimitive()) {
+            XposedCompat.logError("PortKit return mismatch " + label + " -> " + rt.getName()
+                    + " (installNull requires reference type); skipped");
+            return false;
+        }
+        return install(label, m, new MethodHook() {
+            @Override
+            protected void beforeHookedMethod(MethodHookParam param) {
+                hit(label + " -> null");
+                param.setResult(null);
+            }
+        });
+    }
+
     /**
      * Skips a method whose return type is only known at runtime, returning that type's zero value.
      * Reference returns are refused because null could NPE at the call site; Boolean is the one

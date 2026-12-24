@@ -37,7 +37,7 @@ public class ScriptHelper {
 
     private static String nodeLibPath;
 
-    private static final String SCRIPT_ASSET_VERSION = "2026092705";
+    private static final String SCRIPT_ASSET_VERSION = "2026122401";
 
     private static final String[] STOP_PROXY = new String[]{
             "killall -9 libnode.so >/dev/null 2>&1 || true"
@@ -217,11 +217,18 @@ public class ScriptHelper {
     }
 
     private static boolean verifyScript() {
-        File app = new File(getScriptPath(neteaseContext), "app.js");
-        boolean ok = app.exists() && app.length() > 100_000;
+        File dir = new File(getScriptPath(neteaseContext));
+        File app = new File(dir, "app.js");
+        File cert = new File(dir, "server.crt");
+        File key = new File(dir, "server.key");
+        boolean ok = app.exists() && app.length() > 100_000
+                && cert.exists() && cert.length() > 0
+                && key.exists() && key.length() > 0;
         if (!ok)
-            XposedCompat.logError("UNM script verify failed: app.js size="
-                    + (app.exists() ? app.length() : -1));
+            XposedCompat.logError("UNM script verify failed: app.js="
+                    + (app.exists() ? app.length() : -1)
+                    + " server.crt=" + (cert.exists() ? cert.length() : -1)
+                    + " server.key=" + (key.exists() ? key.length() : -1));
         return ok;
     }
 
@@ -283,24 +290,48 @@ public class ScriptHelper {
         return out.toString();
     }
 
+    private static String sanitizeCookie(String value) {
+        if (value == null)
+            return "";
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()
+                || SettingHelper.qq_cookie_default.equals(trimmed)
+                || SettingHelper.migu_cookie_default.equals(trimmed)
+                || trimmed.contains("<your_"))
+            return "";
+        return sanitizeShellValue(trimmed);
+    }
+
     public static void startScript() {
-        final int port = SettingHelper.getInstance().getProxyPort();
+        final SettingHelper settings = SettingHelper.getInstance();
+        final int port = settings.getProxyPort();
         XposedCompat.logInfo("UNM local script starting: scriptPath=" + scriptPath
                 + " port=" + port
-                + " sources=" + sanitizeSources(SettingHelper.getInstance().getProxyOriginal()));
+                + " sources=" + sanitizeSources(settings.getProxyOriginal()));
+
+        String enableLocalVip = settings.isEnable(SettingHelper.black_key) ? "svip" : "";
+        boolean blockAds = settings.isAnyAdEnabled();
+        boolean disableUpgrade = settings.isUiEnabled(SettingHelper.ui_update_dialog_key);
 
         String script = String.format(
                 "export ENABLE_FLAC=%s&&export MIN_BR=%s&&export QQ_COOKIE=\"%s\"&&export MIGU_COOKIE=\"%s\""
+                        + "&&export ENABLE_LOCAL_VIP=\"%s\"&&export BLOCK_ADS=%s&&export DISABLE_UPGRADE_CHECK=%s"
                         + "&&export SIGN_CERT=\"%s/server.crt\"&&export SIGN_KEY=\"%s/server.key\""
                         + "&&libnode.so app.js -a 127.0.0.1 -e - -o %s -p %s",
-                SettingHelper.getInstance().getSetting(SettingHelper.proxy_flac_key), SettingHelper.getInstance().getSetting(SettingHelper.proxy_priority_key) ? "256000" : "96000",
-                sanitizeShellValue(SettingHelper.getInstance().getQqCookie()),
-                sanitizeShellValue(SettingHelper.getInstance().getMiguCookie()),
+                settings.getSetting(SettingHelper.proxy_flac_key),
+                settings.getSetting(SettingHelper.proxy_priority_key) ? "256000" : "96000",
+                sanitizeCookie(settings.getQqCookie()),
+                sanitizeCookie(settings.getMiguCookie()),
+                enableLocalVip,
+                blockAds,
+                disableUpgrade,
                 scriptPath, scriptPath,
-                sanitizeSources(SettingHelper.getInstance().getProxyOriginal()),
-                SettingHelper.getInstance().getProxyPort() + ":" + (SettingHelper.getInstance().getProxyPort() + 1));
+                sanitizeSources(settings.getProxyOriginal()),
+                port + ":" + (port + 1));
 
         script = script + " 2>&1";
+
+        com.raincat.dolby_beta.hook.proxy.ProxyTransport.resetXeapiSessionSync();
 
         String[] START_PROXY = new String[]{
                 "killall -9 libnode.so >/dev/null 2>&1 || true",

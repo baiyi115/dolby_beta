@@ -105,6 +105,7 @@ public final class PlayerResponseHook {
         }
         String path = ProxyTransport.requestPath(request);
         return path.contains("/eapi/song/enhance/player/url")
+                || path.contains("/xeapi/song/enhance/player/url")
                 || path.contains("song/enhance/player/url");
     }
 
@@ -184,9 +185,23 @@ public final class PlayerResponseHook {
         int fragmentStart = path.indexOf('#');
         if (fragmentStart >= 0)
             path = path.substring(0, fragmentStart);
-        if (!path.startsWith("/eapi/"))
+        String apiPath;
+        String eapiPath;
+        if (path.startsWith("/xeapi/")) {
+            String tail = path.substring("/xeapi/".length());
+            apiPath = "/api/" + tail;
+            eapiPath = "/eapi/" + tail;
+        } else if (path.startsWith("/eapi/")) {
+            String tail = path.substring("/eapi/".length());
+            apiPath = "/api/" + tail;
+            eapiPath = path;
+        } else if (path.startsWith("/api/")) {
+            String tail = path.substring("/api/".length());
+            apiPath = path;
+            eapiPath = "/eapi/" + tail;
+        } else {
             return null;
-        String apiPath = path.replaceFirst("^/eapi/", "/api/");
+        }
 
         JSONObject plainJson = new JSONObject();
         Object names = XposedCompat.callMethod(url, "queryParameterNames");
@@ -216,6 +231,26 @@ public final class PlayerResponseHook {
                 }
             }
         }
+        // Also harvest plaintext form fields if parameters were sent in a FormBody instead of query string.
+        try {
+            Object originalBody = XposedCompat.callMethod(cleanRequest, "body");
+            if (originalBody != null && "okhttp3.FormBody".equals(originalBody.getClass().getName())) {
+                int size = TrialStateHook.intValue(XposedCompat.callMethod(originalBody, "size"));
+                for (int i = 0; i < size; i++) {
+                    Object k = XposedCompat.callMethod(originalBody, "name", i);
+                    Object v = XposedCompat.callMethod(originalBody, "value", i);
+                    if (!(k instanceof String) || !(v instanceof String))
+                        continue;
+                    String key = (String) k;
+                    if ("params".equals(key) || "B".equals(key) || "S".equals(key) || "R".equals(key)
+                            || "trialMode".equals(key))
+                        continue;
+                    if (!plainJson.has(key))
+                        plainJson.put(key, v);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
         plainJson.put("e_r", false);
         plainJson.put("header", "{}");
 
@@ -243,6 +278,19 @@ public final class PlayerResponseHook {
         Object requestBuilder = XposedCompat.callMethod(cleanRequest, "newBuilder");
         if (requestBuilder == null)
             return null;
+        if (!eapiPath.equals(path)) {
+            Object urlBuilder = XposedCompat.callMethod(url, "newBuilder");
+            if (urlBuilder != null) {
+                XposedCompat.callMethod(urlBuilder, "encodedPath", eapiPath);
+                Object eapiUrl = XposedCompat.callMethod(urlBuilder, "build");
+                if (eapiUrl != null)
+                    XposedCompat.callMethod(requestBuilder, "url", eapiUrl);
+            }
+            XposedCompat.callMethod(requestBuilder, "removeHeader", "x-encr-ssid");
+            XposedCompat.callMethod(requestBuilder, "removeHeader", "x-encr-sskey");
+            XposedCompat.callMethod(requestBuilder, "removeHeader", "X-Client-Enc-State");
+            XposedCompat.callMethod(requestBuilder, "removeHeader", "X-Degrade-Reason");
+        }
         XposedCompat.callMethod(requestBuilder, "post", formBody);
         Object request = XposedCompat.callMethod(requestBuilder, "build");
         if (request != null)

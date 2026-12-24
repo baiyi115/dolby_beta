@@ -89,28 +89,29 @@ public class EAPIHook {
             }
 
             XposedCompat.logDebug("EAPIHook matched path: " + path);
-            String raw;
+            byte[] rawBytes;
             try {
                 Object peekBody = XposedCompat.callMethod(response, "peekBody", MAX_BODY_BYTES);
-                raw = (String) XposedCompat.callMethod(peekBody, "string");
+                Object bytesObj = peekBody == null ? null : XposedCompat.callMethod(peekBody, "bytes");
+                rawBytes = bytesObj instanceof byte[] ? (byte[]) bytesObj : null;
             } catch (Throwable t) {
                 XposedCompat.log("EAPIHook peek body failed: " + path);
                 XposedCompat.log(t);
                 return;
             }
-            if (raw == null)
+            if (rawBytes == null || rawBytes.length == 0)
                 return;
-            if (raw.length() >= MAX_BODY_BYTES) {
-
-                // peekBody() returned exactly the cap, so the real body is longer. Parsing the
-                // truncated JSON cannot succeed, and reading on would defeat the memory bound.
+            if (rawBytes.length >= MAX_BODY_BYTES) {
+                // peekBody() returned at least the cap, so the real body is longer. Parsing the
+                // truncated payload cannot succeed, and reading on would defeat the memory bound.
                 XposedCompat.logDebug("EAPIHook body hit the size cap, skipped: " + path);
                 return;
             }
-            String original = raw.trim();
-            if (TextUtils.isEmpty(original) || original.charAt(0) != '{')
+            EAPIHelper.DecodedBody decoded = EAPIHelper.decodeResponse(rawBytes);
+            if (decoded == null || TextUtils.isEmpty(decoded.json))
                 return;
 
+            String original = decoded.json;
             String modified;
             try {
                 modified = modifyByPath(path, request, original);
@@ -121,9 +122,11 @@ public class EAPIHook {
             }
             if (modified == null || modified.equals(original))
                 return;
-            XposedCompat.logDebug("EAPIHook response modified: " + path);
+            XposedCompat.logDebug("EAPIHook response modified: " + path
+                    + " (encrypted=" + decoded.encrypted + ", gzip=" + decoded.gzipped + ")");
 
-            Object rebuilt = rebuildResponse(response, modified);
+            byte[] encoded = EAPIHelper.encodeResponse(modified, decoded);
+            Object rebuilt = rebuildResponse(response, encoded, decoded.encrypted ? null : modified);
             if (rebuilt != null)
                 param.setResult(rebuilt);
         } catch (Throwable t) {
@@ -132,7 +135,7 @@ public class EAPIHook {
         }
     }
 
-    private Object rebuildResponse(Object response, String body) {
+    private Object rebuildResponse(Object response, byte[] encodedBytes, String plainText) {
         try {
             Object builder = XposedCompat.callMethod(response, "newBuilder");
             Object mediaType = null;
@@ -151,7 +154,9 @@ public class EAPIHook {
                 responseBodyClass = XposedCompat.findClass("okhttp3.ResponseBody", context.getClassLoader());
             if (mediaType == null)
                 return null;
-            Object newBody = XposedCompat.callStaticMethod(responseBodyClass, "create", mediaType, body);
+            Object newBody = plainText != null
+                    ? XposedCompat.callStaticMethod(responseBodyClass, "create", mediaType, plainText)
+                    : XposedCompat.callStaticMethod(responseBodyClass, "create", mediaType, encodedBytes);
             if (newBody == null)
                 return null;
             XposedCompat.callMethod(builder, "body", newBody);
@@ -164,7 +169,7 @@ public class EAPIHook {
     }
 
     private boolean isSupportedPath(String path) {
-        return path.contains("/eapi/") || path.contains("/api/");
+        return path.contains("/eapi/") || path.contains("/xeapi/") || path.contains("/api/");
     }
 
     /**
@@ -194,8 +199,15 @@ public class EAPIHook {
         if (request == null)
             return "";
         Object url = XposedCompat.callMethod(request, "url");
-        Object path = url == null ? null : XposedCompat.callMethod(url, "encodedPath");
-        return path == null ? request.toString() : path.toString();
+        if (url == null)
+            return request.toString();
+        Object path = XposedCompat.callMethod(url, "encodedPath");
+        if (path == null)
+            return url.toString();
+        Object query = XposedCompat.callMethod(url, "encodedQuery");
+        if (query instanceof String && !((String) query).isEmpty())
+            return path.toString() + "?" + query;
+        return path.toString();
     }
 
     private String modifyByPath(String path, Object request, String original) throws Throwable {
@@ -203,10 +215,14 @@ public class EAPIHook {
             return EAPIHelper.modifyPlayer(original);
         } else if (path.contains("song/enhance/download/url")) {
             // modifyPlayer() needs an array, so the single object is wrapped and unwrapped again.
-            // The old code stripped every "[" / "]" from the serialized JSON instead, which also
-            // removed brackets belonging to nested arrays and string values.
+            // Some endpoints return a JSONArray directly; handle both safely.
             JSONObject wrapped = new JSONObject(original);
-            JSONObject dataObject = wrapped.getJSONObject("data");
+            if (wrapped.optJSONArray("data") != null) {
+                return EAPIHelper.modifyPlayer(original);
+            }
+            JSONObject dataObject = wrapped.optJSONObject("data");
+            if (dataObject == null)
+                return null;
             JSONArray single = new JSONArray();
             single.put(dataObject);
             wrapped.put("data", single);
@@ -219,7 +235,9 @@ public class EAPIHook {
             }
             return modified.toString();
         } else if (path.contains("sound/mobile") || path.contains("page=audio_effect")) {
-            return EAPIHelper.modifyEffect(original);
+            if (SettingHelper.getInstance().isEnable(SettingHelper.black_key))
+                return EAPIHelper.modifyEffect(original);
+            return null;
         }
         return null;
     }
