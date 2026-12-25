@@ -117,11 +117,11 @@ public class SettingHelper {
 
     public static final String ad_player_key = "β_ad_player_key";
     public static final String ad_player_title = "播放页广告";
-    public static final String ad_player_sub = "黑胶广告层、送礼贴纸、全屏广告";
+    public static final String ad_player_sub = "试听和音质升级促销、新人优惠、续费推广、广告气泡、黑胶广告层、送礼贴纸及全屏广告";
 
     public static final String ad_motivation_key = "β_ad_motivation_key";
     public static final String ad_motivation_title = "激励广告与免费听";
-    public static final String ad_motivation_sub = "底部免听提示条、首页问候语广告、激励弹窗";
+    public static final String ad_motivation_sub = "拦截免费听30分钟、播放列表开VIP无限听弹窗、底部提示条和首页问候语广告";
 
     public static final String ad_audio_clip_key = "β_ad_audio_clip_key";
     public static final String ad_audio_clip_title = "音频贴片";
@@ -187,7 +187,7 @@ public class SettingHelper {
     // Privacy: its own sub-page, values default individually
 
     public static final String privacy_title = "隐私保护";
-    public static final String privacy_sub = "OAID、日志写盘、启动任务、APM、统计、剪贴板、分享链接";
+    public static final String privacy_sub = "OAID、日志写盘、APM、统计、剪贴板、分享链接";
 
     public static final String pv_oaid_key = "β_pv_oaid_key";
     public static final String pv_oaid_title = "OAID 拦截";
@@ -197,9 +197,6 @@ public class SettingHelper {
     public static final String pv_log_tasks_title = "日志写盘";
     public static final String pv_log_tasks_sub = "NeedLogToFileTask / NBLogTask";
 
-    public static final String pv_startup_blacklist_key = "β_pv_startup_blacklist_key";
-    public static final String pv_startup_blacklist_title = "启动任务黑名单";
-    public static final String pv_startup_blacklist_sub = "跳过部分后台任务，保留播放和错误处理所需的服务";
 
     public static final String pv_apm_key = "β_pv_apm_key";
     public static final String pv_apm_title = "APM 上报";
@@ -354,7 +351,6 @@ public class SettingHelper {
         // 隐私保护：默认全关
         settingMap.put(pv_oaid_key, sharedPreferences.getBoolean(pv_oaid_key, false));
         settingMap.put(pv_log_tasks_key, sharedPreferences.getBoolean(pv_log_tasks_key, false));
-        settingMap.put(pv_startup_blacklist_key, sharedPreferences.getBoolean(pv_startup_blacklist_key, false));
         settingMap.put(pv_apm_key, sharedPreferences.getBoolean(pv_apm_key, false));
         settingMap.put(pv_stats_key, sharedPreferences.getBoolean(pv_stats_key, false));
         settingMap.put(pv_clipboard_key, sharedPreferences.getBoolean(pv_clipboard_key, false));

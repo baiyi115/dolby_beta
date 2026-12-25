@@ -41,34 +41,6 @@ public final class PrivacyHooks {
         if (s.isPrivacyEnabled(SettingHelper.pv_clipboard_key)) {
             installClipboard();
         }
-        if (s.isPrivacyEnabled(SettingHelper.pv_startup_blacklist_key)) {
-            installStartupBlacklist(cl);
-        }
-    }
-
-    /**
-     * startupbl: skip non-essential ad/telemetry/monitoring StartupTask subclasses cleanly by
-     * returning {@code false} from {@code StartupTask#needExecute()}, which marks the task done
-     * without running {@code init()} or {@code degradeInit()}.
-     */
-    private static void installStartupBlacklist(ClassLoader cl) {
-        Class<?> taskBase = PortKit.findClass(Profile9581.STARTUP_TASK, cl);
-        if (taskBase == null) {
-            return;
-        }
-        Method needExecute = PortKit.findMethod(taskBase, "needExecute");
-        PortKit.install("startupbl StartupTask#needExecute", needExecute, new MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam param) {
-                if (param.thisObject == null)
-                    return;
-                String clsName = param.thisObject.getClass().getName();
-                if (Profile9581.STARTUP_BLACKLIST_TASKS.contains(clsName)) {
-                    PortKit.hit("StartupTask.skip:" + simple(clsName));
-                    param.setResult(Boolean.FALSE);
-                }
-            }
-        });
     }
 
     // oaid OAID

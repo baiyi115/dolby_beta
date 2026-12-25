@@ -175,8 +175,7 @@ public final class Profile9581 {
             "com.netease.cloudmusic.ui.hint.aidj.PlayerAIDJSwitchGuideView";
 
     // privacy
-    public static final String STARTUP_TASK =
-            "com.netease.cloudmusic.core.startup.StartupTask";
+
     public static final String OAID_MANAGER = "com.netease.cloudmusic.oaid.MusicOaidUploadManager";
     public static final String OAID_TASK =
             "com.netease.cloudmusic.process.task.app.create.AdOaidUploadTask";
@@ -188,32 +187,6 @@ public final class Profile9581 {
             "com.netease.cloudmusic.core.statistic.StatisticImpl";
     public static final String LOG_MONITOR =
             "com.netease.cloudmusic.statistic.monitor.LogMonitorConfigManager";
-
-    /**
-     * Non-essential ad/telemetry/monitoring StartupTask subclasses verified in 9.5.81 DEX.
-     * Gated through {@code StartupTask#needExecute()} when {@code pv_startup_blacklist_key} is on.
-     */
-    public static final Set<String> STARTUP_BLACKLIST_TASKS = new HashSet<>(Arrays.asList(
-            "com.netease.cloudmusic.process.task.app.attach.AdExposureDeeplinkPreRequestTask",
-            "com.netease.cloudmusic.process.task.app.attach.AdPreRequestDepTask",
-            "com.netease.cloudmusic.process.task.app.attach.AdPreRequestTask",
-            "com.netease.cloudmusic.process.task.app.create.AdExposureDeeplinkTask",
-            "com.netease.cloudmusic.process.task.app.create.AdOaidUploadTask",
-            "com.netease.cloudmusic.process.task.app.create.AdTask",
-            "com.netease.cloudmusic.process.task.app.create.ApmPreloadTask",
-            "com.netease.cloudmusic.process.task.app.create.ClientInfoUploadJobTask",
-            "com.netease.cloudmusic.process.task.app.create.DataReportTask",
-            "com.netease.cloudmusic.process.task.app.create.HeatMonitorTask",
-            "com.netease.cloudmusic.process.task.app.create.HomePageBIEventTask",
-            "com.netease.cloudmusic.process.task.app.create.HonorApmTask",
-            "com.netease.cloudmusic.process.task.app.create.MainLooperMonitorTask",
-            // Playback and crash reporting expect Monitor and IStatistic to be registered.
-            // Keep their startup tasks even when an existing user enabled the blacklist.
-            "com.netease.cloudmusic.process.task.app.create.NBLogTask",
-            "com.netease.cloudmusic.process.task.app.create.NeedLogToFileTask",
-            "com.netease.cloudmusic.process.task.app.create.SepTrackInitTask",
-            "com.netease.cloudmusic.process.task.app.create.TinkerCostTask"
-    ));
 
     // sets
     /** Hint and guide views hidden as a group. */

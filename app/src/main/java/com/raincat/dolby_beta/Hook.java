@@ -295,7 +295,6 @@ public class Hook {
                                 || SettingHelper.getInstance().getSetting(SettingHelper.pv_apm_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.pv_stats_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.pv_clipboard_key)
-                                || SettingHelper.getInstance().getSetting(SettingHelper.pv_startup_blacklist_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.privacy_share_track_clean_key)),
                         () -> PrivacyHooks.install(context)));
     }

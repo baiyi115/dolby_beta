@@ -607,8 +607,6 @@ public class SettingHook {
                         SettingHelper.pv_stats_sub, SettingHelper.pv_stats_key),
                 new ToggleRow(context, SettingHelper.pv_clipboard_title,
                         SettingHelper.pv_clipboard_sub, SettingHelper.pv_clipboard_key),
-                new ToggleRow(context, SettingHelper.pv_startup_blacklist_title,
-                        SettingHelper.pv_startup_blacklist_sub, SettingHelper.pv_startup_blacklist_key),
                 new ToggleRow(context, SettingHelper.privacy_share_track_clean_title,
                         SettingHelper.privacy_share_track_clean_sub,
                         SettingHelper.privacy_share_track_clean_key));

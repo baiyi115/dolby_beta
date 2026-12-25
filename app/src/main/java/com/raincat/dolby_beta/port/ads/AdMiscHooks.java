@@ -2,6 +2,8 @@ package com.raincat.dolby_beta.port.ads;
 
 import android.app.Activity;
 import android.content.Context;
+import android.view.View;
+import android.view.ViewGroup;
 
 import com.raincat.dolby_beta.port.PortKit;
 import com.raincat.dolby_beta.port.Profile9581;
@@ -223,6 +225,7 @@ public final class AdMiscHooks {
      */
     public static void installPlayerAd(Context context) {
         ClassLoader cl = context.getClassLoader();
+        PlayerPromoHook.install(cl);
         Class<?> delegate = PortKit.findClass(Profile9581.PLAYER_AD_DELEGATE, cl);
         if (delegate == null) {
             return;
