@@ -103,6 +103,27 @@ public final class DiagnosticsRegistry {
         }
     }
 
+    // In-memory only. Never include song titles, account IDs or request URLs.
+    private static final java.util.ArrayDeque<String> homeRemovals = new java.util.ArrayDeque<>();
+
+    public static synchronized void noteHomeRemoval(String area, String reason, int count) {
+        if (count <= 0) return;
+        String entry = area + " · " + reason + " × " + count;
+        if (entry.equals(homeRemovals.peekFirst())) return;
+        if (homeRemovals.size() >= 8) homeRemovals.removeLast();
+        homeRemovals.addFirst(entry);
+    }
+
+    public static synchronized String recentHomeRemovals() {
+        if (homeRemovals.isEmpty()) return "本次启动后暂无隐藏记录";
+        StringBuilder text = new StringBuilder();
+        for (String entry : homeRemovals) {
+            if (text.length() > 0) text.append('\n');
+            text.append(entry);
+        }
+        return text.toString();
+    }
+
     public static void noteAdBlocked() {
         adsBlocked.incrementAndGet();
     }

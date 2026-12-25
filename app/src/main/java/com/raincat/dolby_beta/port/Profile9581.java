@@ -207,12 +207,11 @@ public final class Profile9581 {
             "com.netease.cloudmusic.process.task.app.create.HomePageBIEventTask",
             "com.netease.cloudmusic.process.task.app.create.HonorApmTask",
             "com.netease.cloudmusic.process.task.app.create.MainLooperMonitorTask",
-            "com.netease.cloudmusic.process.task.app.create.MonitorStartupAppTask",
-            "com.netease.cloudmusic.process.task.app.create.MonitorTask",
+            // Playback and crash reporting expect Monitor and IStatistic to be registered.
+            // Keep their startup tasks even when an existing user enabled the blacklist.
             "com.netease.cloudmusic.process.task.app.create.NBLogTask",
             "com.netease.cloudmusic.process.task.app.create.NeedLogToFileTask",
             "com.netease.cloudmusic.process.task.app.create.SepTrackInitTask",
-            "com.netease.cloudmusic.process.task.app.create.StatisticTask",
             "com.netease.cloudmusic.process.task.app.create.TinkerCostTask"
     ));
 

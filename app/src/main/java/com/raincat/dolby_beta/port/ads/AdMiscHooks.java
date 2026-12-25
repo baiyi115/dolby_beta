@@ -124,16 +124,7 @@ public final class AdMiscHooks {
 
     // feed and comments
 
-    /**
-     * Banner.isAdBanner()Z gates both feed and comment ads. It must be installed exactly once
-     * from {@link AdHooks}: installing it per feature wrapped the same method twice.
-     */
-    public static void installBanner(Context context, String tag) {
-        hookBanner(context, tag);
-    }
-
     public static void installCommentAd(Context context) {
-        // Banner is shared with feed and installed once by AdHooks.installBanner().
         ClassLoader cl = context.getClassLoader();
 
         // CommentListEntry holds ad entries via typed getters and section-entry additions
@@ -222,14 +213,6 @@ public final class AdMiscHooks {
         }
     }
 
-    private static void hookBanner(Context context, String tag) {
-        Class<?> banner = PortKit.findClass(Profile9581.FEED_BANNER, context.getClassLoader());
-        if (banner == null) {
-            return;
-        }
-        Method isAd = PortKit.findMethod(banner, "isAdBanner");
-        PortKit.installBool(tag + " Banner#isAdBanner", isAd, false);
-    }
 
     /**
      * playerad player ads and gift stickers.

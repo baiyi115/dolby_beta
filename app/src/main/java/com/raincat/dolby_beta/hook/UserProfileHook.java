@@ -20,10 +20,13 @@ public class UserProfileHook {
                 protected void afterHookedMethod(MethodHookParam param) throws Throwable {
                     super.afterHookedMethod(param);
                     String nickName = (String) param.args[0];
-                    if (nickName.equals("未登录") || nickName.length() == 0)
+                    if (nickName == null || nickName.isEmpty() || "未登录".equals(nickName))
                         return;
-                    if ((boolean) XposedCompat.callMethod(param.thisObject, "isMe") && ExtraHelper.getExtraDate(ExtraHelper.USER_ID).equals("-1"))
-                        ExtraHelper.setExtraDate(ExtraHelper.USER_ID, XposedCompat.callMethod(param.thisObject, "getUserId"));
+                    if (!Boolean.TRUE.equals(XposedCompat.callMethod(param.thisObject, "isMe")))
+                        return;
+                    Object id = XposedCompat.callMethod(param.thisObject, "getUserId");
+                    if (id instanceof Long && (Long) id > 0L && "-1".equals(ExtraHelper.getExtraDate(ExtraHelper.USER_ID)))
+                        ExtraHelper.setExtraDate(ExtraHelper.USER_ID, id);
                 }
             });
         }

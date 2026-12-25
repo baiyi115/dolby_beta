@@ -22,7 +22,9 @@ final class ShareCleanHook {
                 if (clean != value) p.setResult(clean);
             }
         };
-        for (String name : new String[]{"getShareUrl", "getResourceUrl"}) {
+        // ShareInfo is a Kotlin data class. component1 is the title, not a URL.
+        for (String name : new String[]{"getShareUrl", "getResourceUrl", "getShareAuthorUrl",
+                "component2", "component3", "component4"}) {
             Method method = PortKit.findMethod(info, name, new Class<?>[0]);
             if (method != null && method.getReturnType() == String.class)
                 PortKit.install("分享链接 " + name, method, getter);
@@ -33,13 +35,17 @@ final class ShareCleanHook {
                 if (p.args[1] instanceof String) p.args[1] = clean((String) p.args[1]);
             }
         });
-        PortKit.install("系统分享", PortKit.findMethod(Intent.class, "putExtra", String.class, String.class),
-                new MethodHook() {
-                    @Override protected void beforeHookedMethod(MethodHookParam p) {
-                        if (Intent.EXTRA_TEXT.equals(p.args[0]) && p.args[1] instanceof String)
-                            p.args[1] = clean((String) p.args[1]);
-                    }
-                });
+        // The overload is chosen at the call site, even when the value is a String.
+        MethodHook extraText = new MethodHook() {
+            @Override protected void beforeHookedMethod(MethodHookParam p) {
+                if (Intent.EXTRA_TEXT.equals(p.args[0]) && p.args[1] instanceof String)
+                    p.args[1] = clean((String) p.args[1]);
+            }
+        };
+        for (Class<?> type : new Class<?>[]{String.class, CharSequence.class}) {
+            PortKit.install("系统分享 " + type.getSimpleName(),
+                    PortKit.findMethod(Intent.class, "putExtra", String.class, type), extraText);
+        }
     }
 
     private static String clean(String value) {

@@ -98,6 +98,9 @@ public final class HomeBlocksHook {
                     for (Object item : list) {
                         String code = blockCodeOf(item);
                         if (code != null && hideSet.contains(code)) {
+                        com.raincat.dolby_beta.helper.DiagnosticsRegistry.noteHomeRemoval("首页栏目",
+                                "HOMEPAGE_BLOCK_LISTEN_LIVE".equals(code) ? "已选择隐藏直播"
+                                : "HOMPAGE_BLOCK_VIP_RCMD".equals(code) ? "已选择隐藏会员推荐" : "自选隐藏列表", 1);
                             removed++;
                             continue;
                         }
