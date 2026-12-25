@@ -119,7 +119,9 @@ public class AdAndUpdateHook {
                 SettingHelper settings = SettingHelper.getInstance();
                 if (!settings.isMasterEnabled())
                     return;
-                final boolean anyAdEnabled = settings.isAnyAdEnabled();
+                // The 9.5.81 feed mixes music and ads in a single response. Never
+                // discard a request because a different page has opted into filtering.
+                final boolean anyAdEnabled = versionCode < 9000000 && settings.isAnyAdEnabled();
                 final boolean updateEnabled = settings.getSetting(SettingHelper.ui_update_dialog_key);
                 if (!updateEnabled && !anyAdEnabled)
                     return;
@@ -231,6 +233,8 @@ public class AdAndUpdateHook {
             params.height = 0;
             itemView.setLayoutParams(params);
         }
+        com.raincat.dolby_beta.helper.DiagnosticsRegistry.noteHomeRemoval(
+                "推荐卡片", "专用广告位", 1);
         if (HIDDEN_LOGGED.add(className))
             XposedCompat.logInfo("AdHook hid ad card: " + className);
     }

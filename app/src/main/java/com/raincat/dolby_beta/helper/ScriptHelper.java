@@ -320,8 +320,8 @@ public class ScriptHelper {
 
         DiagnosticsRegistry.setProxyState("启动中", "127.0.0.1:" + port, -1L);
 
-        String enableLocalVip = settings.isEnable(SettingHelper.black_key) ? "svip" : "";
-        boolean blockAds = settings.isAnyAdEnabled();
+        // A single proxy flag cannot respect per-page settings. Filter in the app.
+        boolean blockAds = false;
         boolean disableUpgrade = settings.isUiEnabled(SettingHelper.ui_update_dialog_key);
         boolean followOrder = settings.isUnmFollowSourceOrder();
         boolean selectMaxBr = settings.isUnmSelectMaxBr();
@@ -334,11 +334,11 @@ public class ScriptHelper {
         }
 
         String script = String.format(
-                "export ENABLE_FLAC=%s&&export MIN_BR=%s"
+                "unset ENABLE_LOCAL_VIP && export ENABLE_FLAC=%s&&export MIN_BR=%s"
                         + "&&export FOLLOW_SOURCE_ORDER=%s&&export SELECT_MAX_BR=%s&&export SEARCH_ALBUM=%s"
                         + "&&export QQ_COOKIE=\"%s\"&&export MIGU_COOKIE=\"%s\""
                         + "&&export JOOX_COOKIE=\"%s\"&&export YOUTUBE_KEY=\"%s\""
-                        + "&&export ENABLE_LOCAL_VIP=\"%s\"&&export BLOCK_ADS=%s&&export DISABLE_UPGRADE_CHECK=%s"
+                        + "&&export BLOCK_ADS=%s&&export DISABLE_UPGRADE_CHECK=%s"
                         + "&&export SIGN_CERT=\"%s/server.crt\"&&export SIGN_KEY=\"%s/server.key\""
                         + "&&libnode.so app.js -a 127.0.0.1 -e - -o %s -p %s",
                 enableFlac,
@@ -350,7 +350,6 @@ public class ScriptHelper {
                 sanitizeCookie(settings.getMiguCookie()),
                 sanitizeCookie(settings.getJooxCookie()),
                 sanitizeShellValue(settings.getYoutubeKey()),
-                enableLocalVip,
                 blockAds,
                 disableUpgrade,
                 scriptPath, scriptPath,

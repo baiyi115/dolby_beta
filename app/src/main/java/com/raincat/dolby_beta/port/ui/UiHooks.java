@@ -39,10 +39,13 @@ public final class UiHooks {
         }
         ClassLoader cl = context.getClassLoader();
 
-        if (s.isUiEnabled(SettingHelper.ui_home_blocks_key)) {
-            HomeBlocksHook.install(context,
-                    HomeBlocksHook.parseHideSet(s.getHomeBlocksFilter()));
-        }
+        java.util.Set<String> hidden = new java.util.HashSet<>();
+        if (s.isUiEnabled(SettingHelper.ui_home_blocks_key))
+            hidden.addAll(HomeBlocksHook.parseHideSet(s.getHomeBlocksFilter()));
+        if (s.isUiEnabled(SettingHelper.home_live_key)) hidden.add("HOMEPAGE_BLOCK_LISTEN_LIVE");
+        // Spelling matches the app's BLOCK_ID_HOMEPAGE_BLOCK_VIP_CARD.
+        if (s.isUiEnabled(SettingHelper.home_vip_key)) hidden.add("HOMPAGE_BLOCK_VIP_RCMD");
+        if (!hidden.isEmpty()) HomeBlocksHook.install(context, hidden);
         if (s.isUiEnabled(SettingHelper.ui_top_channels_key)) {
             TopTabHook.install(context,
                     TopTabHook.parseKeepSet(s.getTopChannelsKeep()));

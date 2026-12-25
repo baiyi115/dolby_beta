@@ -8,7 +8,6 @@ import com.raincat.dolby_beta.xposed.MethodHook;
 import com.raincat.dolby_beta.xposed.XposedCompat;
 
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -37,7 +36,7 @@ public final class TopTabHook {
                         if (args == null || args.length == 0 || !(args[0] instanceof List)) {
                             return;
                         }
-                        List<Object> filtered = filter((List<?>) args[0], keepSet);
+                        List<?> filtered = filter((List<?>) args[0], keepSet);
                         if (filtered != null) {
                             args[0] = filtered;
                         }
@@ -61,23 +60,12 @@ public final class TopTabHook {
     /**
      * 按标题保留。返回 null 表示无需改动（无匹配时保持原样，避免把 tab 全删光）。
      */
-    static List<Object> filter(List<?> list, Set<String> keepSet) {
+    static List<?> filter(List<?> list, Set<String> keepSet) {
         if (list == null || list.isEmpty()) {
             return null;
         }
-        List<Object> out = new ArrayList<>(list.size());
-        for (Object item : list) {
-            String title = titleOf(item);
-            if (title != null && keepSet.contains(title)) {
-                out.add(item);
-            }
-        }
-        if (out.isEmpty() || out.size() >= list.size()) {
-            if (out.isEmpty()) {
-                XposedCompat.logInfo("toptabs keepSet matched nothing; filtering skipped");
-            }
-            return null;
-        }
+        List<?> out = MenuSelection.topTabs(list, keepSet, TopTabHook::titleOf);
+        if (out == list) return null;
         PortKit.hit("toptabs filtered " + list.size() + " -> " + out.size());
         return out;
     }
@@ -86,7 +74,7 @@ public final class TopTabHook {
         if (item == null) {
             return null;
         }
-        for (String getter : new String[]{"getTitle", "getTabName", "getName", "getCode"}) {
+        for (String getter : new String[]{"getTitle", "getTabName", "getName"}) {
             try {
                 Method m = item.getClass().getMethod(getter);
                 m.setAccessible(true);
@@ -108,7 +96,7 @@ public final class TopTabHook {
         if (raw == null || raw.isEmpty()) {
             return out;
         }
-        for (String part : raw.split(",")) {
+        for (String part : raw.split("[,，、\\n]")) {
             String t = part.trim();
             if (!t.isEmpty()) {
                 out.add(t);

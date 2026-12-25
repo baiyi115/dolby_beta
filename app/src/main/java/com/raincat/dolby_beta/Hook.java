@@ -271,7 +271,9 @@ public class Hook {
                 new HookSpec("UiHooks",
                         () -> portProfileMatches(versionCode)
                                 && (SettingHelper.getInstance().getSetting(SettingHelper.ui_home_blocks_key)
-                                || SettingHelper.getInstance().getSetting(SettingHelper.ui_top_channels_key)
+                                || SettingHelper.getInstance().getSetting(SettingHelper.home_live_key)
+                        || SettingHelper.getInstance().getSetting(SettingHelper.home_vip_key)
+                        || SettingHelper.getInstance().getSetting(SettingHelper.ui_top_channels_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.ui_update_dialog_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.ui_startup_delay_key)
                                 || SettingHelper.getInstance().getSetting(SettingHelper.ui_hints_key)

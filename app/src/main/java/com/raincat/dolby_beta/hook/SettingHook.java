@@ -573,6 +573,8 @@ public class SettingHook {
                         SettingHelper.ad_preload_sub, SettingHelper.ad_preload_key),
                 new ToggleRow(context, SettingHelper.ad_feed_title,
                         SettingHelper.ad_feed_sub, SettingHelper.ad_feed_key),
+                new ToggleRow(context, "隐藏首页直播推荐", "只隐藏独立直播栏，重启生效", SettingHelper.home_live_key),
+                new ToggleRow(context, "隐藏首页会员推荐", "保留普通歌单和歌曲，重启生效", SettingHelper.home_vip_key),
                 new ToggleRow(context, SettingHelper.ad_comment_title,
                         SettingHelper.ad_comment_sub, SettingHelper.ad_comment_key),
                 new ToggleRow(context, SettingHelper.ad_player_title,
@@ -581,6 +583,11 @@ public class SettingHook {
                         SettingHelper.ad_audio_clip_sub, SettingHelper.ad_audio_clip_key),
                 new ToggleRow(context, SettingHelper.ad_motivation_title,
                         SettingHelper.ad_motivation_sub, SettingHelper.ad_motivation_key));
+        android.widget.TextView history = new android.widget.TextView(context);
+        history.setText("最近隐藏的首页内容（本次启动）\n"
+                + com.raincat.dolby_beta.helper.DiagnosticsRegistry.recentHomeRemovals());
+        history.setPadding(32, 20, 32, 32);
+        dialogAdRoot.addView(history);
         showSubPageDialog(context, dialogAdRoot);
     }
 

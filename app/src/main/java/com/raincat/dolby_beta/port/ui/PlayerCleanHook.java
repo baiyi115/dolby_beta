@@ -163,7 +163,7 @@ public final class PlayerCleanHook {
             XposedCompat.noteHookFailed(name, new NoSuchMethodException("getItemNodeList"));
             return;
         }
-        PortKit.install(name, getter, new MethodHook() {
+        MethodHook onRead = new MethodHook() {
             @Override @SuppressWarnings("unchecked")
             protected void afterHookedMethod(MethodHookParam p) {
                 if (!(p.getResult() instanceof List)) return;
@@ -189,7 +189,14 @@ public final class PlayerCleanHook {
                     p.setResult(rows);
                 }
             }
-        });
+        };
+        PortKit.install(name, getter, onRead);
+        // TopItem.component1 returns the same flat node list as getItemNodeList.
+        if ("TopItem".equals(name) && !grouped) {
+            Method component = PortKit.findMethod(type, "component1", new Class<?>[0]);
+            if (component != null && component.getReturnType() == List.class)
+                PortKit.install("TopItem.component1", component, onRead);
+        }
     }
 
     private static void hookResourceSheetBuilder(Class<?> builderCls, final MenuListFilter filter) {

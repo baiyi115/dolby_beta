@@ -7,6 +7,27 @@ import java.util.Set;
 
 /** Only replace a host list if the result is meaningful. Never mutate the input. */
 public final class MenuSelection {
+    // Only drop known, unselected titles. A changed host model must not hide
+    // every recognized channel just because one row has an unknown layout.
+    interface TabTitle<T> { String read(T tab); }
+
+    static <T> List<T> topTabs(List<T> source, Set<String> keep,
+                               TabTitle<T> getTitle) {
+        if (source == null || keep == null || keep.isEmpty()) return source;
+        List<T> selected = new ArrayList<>(source.size());
+        boolean matched = false;
+        for (T tab : source) {
+            String title = getTitle.read(tab);
+            if (title == null || title.trim().isEmpty()) {
+                selected.add(tab);
+            } else if (keep.contains(title.trim())) {
+                matched = true;
+                selected.add(tab);
+            }
+        }
+        return matched && selected.size() < source.size() ? selected : source;
+    }
+
     private MenuSelection() {}
 
     public interface Read { Object get(Object item); }

@@ -21,6 +21,15 @@ public final class MenuSelectionCheck {
         check(MenuSelection.tabs(tabs, Collections.singleton("mine"), x -> x) == tabs);
         check(MenuSelection.tabs(tabs, keep, x -> "mine") == tabs);
         check(MenuSelection.tabs(tabs, keep, x -> "fm".equals(x) ? null : x) == tabs);
+        List<String> channels = Collections.unmodifiableList(Arrays.asList(" 推荐 ", "unknown", "直播"));
+        Set<String> chosen = Collections.singleton("推荐");
+        check(MenuSelection.topTabs(channels, chosen, x -> "unknown".equals(x) ? null : x)
+                .equals(Arrays.asList(" 推荐 ", "unknown")));
+        check(MenuSelection.topTabs(channels, Collections.singleton("失效标题"),
+                x -> "unknown".equals(x) ? null : x) == channels);
+        check(MenuSelection.topTabs(channels, chosen, x -> " ") == channels);
+        check(MenuSelection.topTabs(channels, Collections.emptySet(), x -> x) == channels);
+        check(channels.size() == 3);
         List<Object> menu = Collections.unmodifiableList(Arrays.asList(Action.values()));
         check(MenuSelection.exclude(menu, Collections.emptySet(), x -> x) == menu);
         Set<String> hide = MenuSelection.buildBlockedEnums(Collections.singleton("RING"));

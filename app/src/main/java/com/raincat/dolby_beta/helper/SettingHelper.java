@@ -21,7 +21,7 @@ public class SettingHelper {
 
     public static final String black_key = "β_black_key";
     public static final String black_title = "本地黑胶";
-    public static final String black_sub = "黑胶标志、个性换肤、鲸云音效等本地权益显示（需访问网易服务器的设置不可用）";
+    public static final String black_sub = "本地主题、音效等设置，重启网易云音乐后生效。账号会员状态以网易云为准。";
 
     public static final String ad_remove_key = "β_ad_remove_key";
     public static final String ad_remove_title = "去广告";
@@ -107,7 +107,9 @@ public class SettingHelper {
 
     public static final String ad_feed_key = "β_ad_feed_key";
     public static final String ad_feed_title = "首页信息流";
-    public static final String ad_feed_sub = "推荐流推广卡片";
+    public static final String ad_feed_sub = "只隐藏有广告编号的首页轮播图和专用广告卡片。重启网易云后生效。";
+    public static final String home_live_key = "β_home_live_key";
+    public static final String home_vip_key = "β_home_vip_key";
 
     public static final String ad_comment_key = "β_ad_comment_key";
     public static final String ad_comment_title = "评论区广告";
@@ -329,6 +331,8 @@ public class SettingHelper {
         settingMap.put(ad_report_key, sharedPreferences.getBoolean(ad_report_key, true));
         settingMap.put(ad_search_key, sharedPreferences.getBoolean(ad_search_key, true));
         settingMap.put(ad_preload_key, sharedPreferences.getBoolean(ad_preload_key, true));
+        settingMap.put(home_live_key, sharedPreferences.getBoolean(home_live_key, false));
+        settingMap.put(home_vip_key, sharedPreferences.getBoolean(home_vip_key, false));
         settingMap.put(ad_feed_key, sharedPreferences.getBoolean(ad_feed_key, true));
         settingMap.put(ad_comment_key, sharedPreferences.getBoolean(ad_comment_key, true));
         settingMap.put(ad_player_key, sharedPreferences.getBoolean(ad_player_key, true));
@@ -608,6 +612,8 @@ public class SettingHelper {
     public void resetSetting() {
         deleteSetting(master_key);
         deleteSetting(black_key);
+        deleteSetting(home_live_key);
+        deleteSetting(home_vip_key);
         deleteSetting(ad_remove_key);
         deleteSetting(proxy_master_key);
         deleteSetting(proxy_server_key);
